@@ -1,0 +1,470 @@
+import { createClient } from './supabase.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LOGO = 'img/logo-cn27.svg';
+
+/* ---------- dati fissi ---------- */
+const BLOB = {
+  E: 'M-140 -10C-150 -90 -70 -140 10 -130C90 -125 150 -70 140 0C135 70 80 120 0 125C-80 130 -135 70 -140 -10Z',
+  A: 'M-130 10C-140 -50 -80 -90 -10 -90C60 -95 130 -60 135 -5C140 50 80 90 10 90C-60 92 -125 70 -130 10Z',
+  C: 'M-135 0C-130 -60 -60 -85 10 -85C85 -90 140 -45 135 10C132 65 70 95 0 92C-70 90 -138 60 -135 0Z',
+};
+const ISLE = [
+  { k: 'Erranti', pre: 'ER', nome: 'ERRANTI', col: '#3de0b5', fill: '#0f4d44', cx: 235, cy: 300, blob: BLOB.E, zx: 29.4, zy: 22.5,
+    off: [[-85, -50], [-25, -85], [50, -70], [-100, 20], [-30, -10], [45, 0], [-60, 70], [30, 70]], ctx: 'Giornata nel proprio sottocampo' },
+  { k: 'Avamposto', pre: 'AV', nome: 'AVAMPOSTO', col: '#ffc233', fill: '#4e3a0c', cx: 585, cy: 165, blob: BLOB.A, zx: 73.1, zy: 5.5,
+    off: [[-90, -10], [-40, -45], [15, -52], [75, -30], [-50, 32], [5, 2], [58, 25], [2, 55]], ctx: "Giornata nell'Avamposto" },
+  { k: 'Crocevia', pre: 'CR', nome: 'CROCEVIA', col: '#ff5d4a', fill: '#55211d', cx: 580, cy: 395, blob: BLOB.C, zx: 72.5, zy: 55,
+    off: [[-95, -20], [-45, -55], [15, -60], [75, -40], [-50, 30], [10, 0], [65, 25], [0, 58]], ctx: 'Giornata fuori campo' },
+];
+const AMB = Object.fromEntries(ISLE.map((i) => [i.k, i]));
+const STAMPS = [
+  ['patto', 'Patto', 'Riunione 1', true], ['squadra', 'Squadra', 'Capi Corso', true], ['idea', 'Idea', 'Riunione 2', true],
+  ['scheda', 'Scheda', 'Parte App', false], ['po', 'PO', 'Prova scelta', false], ['giornata', 'Giornata', 'Momenti', true],
+  ['materiali', 'Materiali', 'Quantità', true], ['pianob', 'Piano B', 'Sicurezza', true],
+];
+const LABELS = ['acqua', 'fuoco', 'costruire', 'cura', 'racconto', 'natura', 'squadra', 'fatica', 'impegno per gli altri', 'scoperta'];
+const LEVELS = ['Naufrago', 'Esploratore', 'Capo spedizione', 'Cartografo', "Maestro dell'isola"];
+const levelOf = (n) => (n >= 8 ? 4 : Math.floor(n / 2) > 3 ? 3 : Math.floor(n / 2));
+const STATO = { fatto: 'Scheda consegnata', corso: 'In progettazione', vuoto: 'Non ancora iniziata' };
+
+/* ---------- stato ---------- */
+const S = { session: null, profilo: null, arc: [], ms: [], ri: [], scheda: null, schedaCorso: null, sel: null, ob: { mode: 'scelta', liberi: [], pick: '' }, auth: 'login', busy: false };
+let saveTimer = null;
+
+/* ---------- utilità ---------- */
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const dt = (s) => new Date(s + 'T00:00:00');
+const daysTo = (s) => Math.round((dt(s) - today()) / 86400000);
+const fmt = (s, o = { day: 'numeric', month: 'short' }) => dt(s).toLocaleDateString('it-IT', o);
+const fmtRange = (a, b) => (b && b !== a ? `${fmt(a, { day: 'numeric' })}–${fmt(b)}` : fmt(a));
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+const ruolo = () => S.profilo?.ruolo;
+const isAdmin = () => ruolo() === 'admin';
+const isGdl = () => ruolo() === 'admin' || ruolo() === 'ambito';
+const nomeCorso = (c) => S.arc.find((x) => x.codice === c)?.nome || c;
+function errMsg(e) { const m = e?.message || String(e); return m.replace(/^.*?:\s*/, (x) => (x.length < 30 ? '' : x)); }
+
+/* ---------- caricamento ---------- */
+async function loadProfilo() {
+  const { data } = await sb.from('profili').select('*').eq('user_id', S.session.user.id).maybeSingle();
+  S.profilo = data;
+}
+async function loadCommon() {
+  const [a, m, r] = await Promise.all([
+    sb.rpc('arcipelago'),
+    sb.from('milestones').select('*').order('data'),
+    sb.from('riunioni').select('*, riunione_attivita(*)').order('ordine'),
+  ]);
+  S.arc = a.data || [];
+  S.ms = m.data || [];
+  S.ri = (r.data || []).map((x) => ({ ...x, riunione_attivita: (x.riunione_attivita || []).sort((p, q) => p.ordine - q.ordine) }));
+}
+async function loadScheda(code) {
+  const { data } = await sb.from('schede').select('*').eq('corso', code).maybeSingle();
+  S.scheda = data || { corso: code, dati: {}, stato: 'da_iniziare' };
+  S.schedaCorso = code;
+}
+const myCourse = () => (ruolo() === 'maestro' ? S.profilo.corso : null);
+
+/* ---------- logica della scheda ---------- */
+const len = (x) => (x || '').trim().length;
+function crit(d) {
+  const g = (n, ok, part) => [n, ok ? 2 : part ? 1 : 0];
+  return [
+    g('Titolo', len(d.titolo) >= 3, len(d.titolo) > 0),
+    g('Cosa si fa', len(d.cosa) >= 60, len(d.cosa) > 0),
+    g('Cosa si porta a casa', len(d.output) >= 30, len(d.output) > 0),
+    g('Prova di PO', len(d.prova) >= 15, len(d.prova) > 0),
+    g('Impegno fisico', !!d.fisico, false),
+    g('Etichette', (d.etichette || []).length >= 1, false),
+    g('Aggancio alla cornice', len(d.cornice) >= 40, len(d.cornice) > 0),
+  ];
+}
+const timbriOf = (d) => Object.values(d?.timbri || {}).filter((v) => v === true).length;
+async function saveScheda(patch, immediate) {
+  const d = { ...(S.scheda.dati || {}), ...patch };
+  S.scheda.dati = d;
+  const hint = $('#save');
+  if (hint) hint.textContent = 'Salvo…';
+  const run = async () => {
+    const t = { ...(d.timbri || {}), po: len(d.prova) >= 15 };
+    d.timbri = t;
+    const stato = S.scheda.stato === 'da_iniziare' ? 'in_corso' : S.scheda.stato;
+    const { error } = await sb.from('schede').update({ dati: d, stato }).eq('corso', S.schedaCorso);
+    if (error) { const h = $('#save'); if (h) h.textContent = 'Errore: ' + error.message; return; }
+    S.scheda.stato = stato;
+    const h = $('#save'); if (h) h.textContent = 'Salvata · ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  };
+  clearTimeout(saveTimer);
+  if (immediate) await run(); else saveTimer = setTimeout(run, 700);
+}
+
+/* ---------- pezzi di interfaccia ---------- */
+function header(route) {
+  const p = S.profilo;
+  const maestro = p.ruolo === 'maestro';
+  const links = [['isola', "L'isola"], ...(isGdl() ? [['cruscotto', 'Cruscotto']] : []), ...(isAdmin() ? [['persone', 'Persone']] : []),
+    ['vademecum', 'Vademecum'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
+    ...(isGdl() ? [['capi', 'Capi Corso']] : []), ['archivio', 'Archivio']];
+  let chip;
+  if (maestro) {
+    const n = timbriOf(S.scheda?.dati) || S.arc.find((x) => x.codice === p.corso)?.timbri || 0;
+    chip = `<div class="av">${esc(p.corso)}</div><div><div class="lv">LV ${levelOf(n) + 1} · ${LEVELS[levelOf(n)].toUpperCase()}</div><div class="bar"><i style="width:${n / 8 * 100}%"></i></div><button data-act="logout">Esci</button></div>`;
+  } else {
+    const ini = ((p.nome || '?')[0] + ((p.cognome || '?')[0])).toUpperCase();
+    chip = `<div class="av" style="background:var(--amber)">${esc(ini)}</div><div><div class="lv">${p.ruolo === 'admin' ? 'GDL · ADMIN' : 'SUPERVISORE ' + esc((p.ambito || '').toUpperCase())}</div><button data-act="logout">Esci</button></div>`;
+  }
+  return `<header class="top"><a class="brand" href="#/isola"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><b>AVVENTURE TECNICHE</b><span>Campo Nazionale 2027 · tavolo dei Maestri</span></div></a>
+  <nav class="nav">${links.map(([k, l]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${l}</a>`).join('')}</nav><div class="chip">${chip}</div></header>`;
+}
+
+function mapSvg() {
+  const grat = [100, 200, 300, 400, 500, 600, 700].map((x) => `<path d="M${x} 6V514"/>`).join('') + [100, 200, 300, 400].map((y) => `<path d="M6 ${y}H794"/>`).join('');
+  const xl = [[100, '12°20′E'], [200, '12°30′'], [300, '12°40′'], [400, '12°50′'], [500, '13°00′'], [600, '13°10′'], [700, '13°20′']].map(([x, l]) => `<text x="${x + 4}" y="22">${l}</text>`).join('');
+  const yl = [[100, '43°50′N'], [200, '43°40′'], [300, '43°30′'], [400, '43°20′']].map(([y, l]) => `<text x="12" y="${y - 4}">${l}</text>`).join('');
+  const rh = Array.from({ length: 16 }, (_, k) => `<path d="M0 0V-760" transform="rotate(${k * 22.5})"/>`).join('');
+  const snd = [[410, 250, 18], [400, 330, 24], [405, 430, 31], [360, 70, 12], [450, 36, 9], [740, 230, 27], [770, 320, 33], [300, 490, 22], [200, 470, 15], [760, 120, 14], [150, 95, 11], [430, 480, 28]].map(([x, y, n]) => `<text x="${x}" y="${y}">${n}</text>`).join('');
+  const isl = ISLE.map((i) => {
+    const cont = [.8, .6, .4, .22].map((k) => `<path d="${i.blob}" transform="scale(${k})"/>`).join('');
+    return `<g transform="translate(${i.cx} ${i.cy})"><path d="${i.blob}" transform="scale(1.2)" fill="#143a6a" opacity=".6"/><path d="${i.blob}" transform="scale(1.1)" fill="#1a4a85" opacity=".7" stroke="#2e6bb5" stroke-dasharray="2 5"/><path d="${i.blob}" fill="${i.fill}" stroke="${i.col}" stroke-width="2.4"/><g stroke="${i.col}" stroke-width="1.1" opacity=".5">${cont}</g></g>`;
+  }).join('');
+  return `<svg aria-hidden="true" viewBox="0 0 800 520" fill="none" font-family="Manrope,sans-serif"><g stroke="#1e4178" stroke-width="1" opacity=".75">${grat}</g><rect x="6" y="6" width="788" height="508" rx="14" stroke="#3a64a8" stroke-width="2"/><g fill="#6f95d6" font-size="10" font-weight="700">${xl}${yl}</g><g transform="translate(95 455)" stroke="#6ea8ff" stroke-width="1" opacity=".2">${rh}</g><path d="M60 70C200 40 330 130 410 205S650 285 745 282" stroke="#ffc233" stroke-width="2" stroke-dasharray="3 8" opacity=".6"/>${isl}<g fill="#5f86c4" font-size="10" font-weight="700">${snd}</g><g transform="translate(95 455)" stroke="#6ea8ff" fill="none"><circle r="42" stroke-width="1.5"/><circle r="31" stroke-width="1" stroke-dasharray="2 4"/><polygon points="0,-48 8,-8 48,0 8,8 0,48 -8,8 -48,0 -8,-8" fill="#6ea8ff" fill-opacity=".35" stroke-width="1"/><text y="-54" x="-4" fill="#ffc233" stroke="none" font-size="12" font-weight="800">N</text></g><g transform="translate(610 496)" stroke="#6f95d6" stroke-width="1.5"><path d="M0 0H120M0 -4V4M60 -4V4M120 -4V4"/><text x="0" y="-9" fill="#6f95d6" stroke="none" font-size="10" font-weight="700">0 · 5 · 10 miglia</text></g></svg>`;
+}
+
+function pinsHtml() {
+  const mine = myCourse();
+  return ISLE.map((i) => i.off.map((o, n) => {
+    const code = i.pre + (n + 1);
+    const c = S.arc.find((x) => x.codice === code) || { stato: 'vuoto', nome: code };
+    let st = c.stato === 'fatto' ? `background:${i.col};color:#0b1026;border:0;box-shadow:0 0 18px ${i.col}99`
+      : c.stato === 'corso' ? `background:#0b1a3a;color:${i.col};border:3px solid ${i.col}`
+        : `background:${i.col}24;color:${i.col};border:2px dashed ${i.col}`;
+    return `<button class="pin${code === mine ? ' me' : ''}${code === S.sel ? ' sel' : ''}" data-act="pin" data-code="${code}" style="left:${(i.cx + o[0]) / 8}%;top:${(i.cy + o[1]) / 5.2}%;${st}" aria-label="${esc(code + ' ' + c.nome + ' · ' + STATO[c.stato])}">${n + 1}</button>`;
+  }).join('')).join('');
+}
+
+function detailPanel() {
+  const c = S.arc.find((x) => x.codice === S.sel);
+  if (!c) return '';
+  const a = AMB[c.ambito];
+  const note = c.codice === myCourse() ? "È il tuo corso. Il prossimo passo è completare la scheda della parte App."
+    : c.stato === 'fatto' ? 'Scheda consegnata. Quando sarà pubblicata potrai leggerla come esempio.'
+      : c.stato === 'corso' ? 'Il Maestro ci sta lavorando. Le schede degli altri si leggono a lavoro concluso.'
+        : c.preso ? 'Il Maestro è entrato, ma non ha ancora iniziato a scrivere.' : 'Nessun Maestro ha ancora preso questo corso.';
+  return `<div class="panel" style="display:flex;flex-direction:column;gap:14px"><div class="kicker" style="color:var(--muted)">Approdo selezionato</div>
+  <div style="display:flex;align-items:center;gap:14px"><span class="display" style="width:68px;height:68px;border-radius:20px;background:${a.col};color:#0b1026;display:flex;align-items:center;justify-content:center;font-size:20px">${c.codice}</span>
+  <div style="display:flex;flex-direction:column;gap:3px"><span class="display" style="font-size:19px;line-height:1.15">${esc(c.nome)}</span><span class="muted" style="font-size:12px;font-weight:700">${c.ambito}</span><span style="font-size:13px;font-weight:700;color:${a.col}">${STATO[c.stato]}</span></div></div>
+  <div class="bar" style="height:10px"><i style="width:${c.timbri / 8 * 100}%;background:${a.col}"></i></div><span class="note">${c.timbri} timbri su 8. ${note}</span></div>`;
+}
+
+/* ---------- viste ---------- */
+function viewAuth() {
+  const login = S.auth === 'login';
+  return `<div class="authwrap"><form class="auth" id="authform"><img src="${LOGO}" alt="Logo CN27 CNGEI · Coraggiosamente">
+  <div><div class="kicker">Campo Nazionale 2027</div><h1 class="display" style="font-size:30px;margin-top:8px">Sbarca sull'isola <span class="amber">delle tecniche</span></h1></div>
+  <div class="tabs"><button type="button" data-act="authtab" data-m="login" class="${login ? 'on' : ''}">Entra</button><button type="button" data-act="authtab" data-m="signup" class="${login ? '' : 'on'}">Mi registro</button></div>
+  <div class="fld"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
+  <div class="fld"><label for="pw">Password <small>· almeno 8 caratteri</small></label><input id="pw" type="password" minlength="8" autocomplete="${login ? 'current-password' : 'new-password'}" required></div>
+  <div class="err" id="err"></div>
+  <button class="btn" type="submit">${login ? 'Entra' : 'Crea il mio accesso'}</button>
+  <span class="note">${login ? 'Prima volta qui? Vai su «Mi registro».' : 'Dopo la registrazione scegli il tuo corso e sei dentro.'}</span></form></div>`;
+}
+
+function viewOnboarding() {
+  const o = S.ob; const p = S.profilo || {};
+  if (o.mode === 'attesa') {
+    return `<div class="authwrap"><div class="auth"><img src="${LOGO}" alt="Logo CN27"><h1 class="display" style="font-size:28px">Richiesta <span class="amber">inviata</span></h1>
+    <p class="note" style="font-size:15px">Luca ti assegna il ruolo e al prossimo accesso trovi tutto. Nel frattempo puoi chiudere la pagina.</p><button class="btn alt" data-act="logout">Esci</button></div></div>`;
+  }
+  if (o.mode === 'dati') {
+    return `<div class="authwrap"><form class="auth" id="obform"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><div class="kicker">Benvenuto a bordo</div><h1 class="display" style="font-size:28px;margin-top:8px">Come ti <span class="amber">chiami?</span></h1></div>
+    <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" required></div></div>
+    <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" required></div>
+    <div class="fld"><label for="tel">Telefono <small>· facoltativo</small></label><input id="tel" type="tel"></div>
+    <div class="err" id="err"></div><button class="btn" type="submit">Entra</button><button type="button" class="btn alt sm" data-act="logout" style="align-self:flex-start">Esci</button></form></div>`;
+  }
+  const grid = o.liberi.map((c) => {
+    const a = AMB[c.ambito]; const on = o.pick === c.codice;
+    const st = c.preso ? '' : on ? `background:${a.col};color:#0b1026;border:1px solid ${a.col};box-shadow:0 0 22px ${a.col}66` : `border:1px solid ${a.col}`;
+    return `<button type="button" class="cbtn" data-act="pickcorso" data-code="${c.codice}" ${c.preso ? 'disabled' : ''} style="${st}"><small><span>${c.codice} · ${c.ambito.toUpperCase()}</span><span>${c.preso ? 'PRESO' : on ? 'TUO' : 'LIBERO'}</span></small><b>${esc(c.nome)}</b></button>`;
+  }).join('');
+  return `<div class="authwrap"><form class="auth" id="obform" style="max-width:560px"><img src="${LOGO}" alt="Logo CN27 CNGEI">
+  <div><div class="kicker">Ultimo passo</div><h1 class="display" style="font-size:28px;margin-top:8px">Chi sei e <span class="amber">dove sbarchi</span></h1></div>
+  <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" value="${esc(p.nome)}" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" value="${esc(p.cognome)}" required></div></div>
+  <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" value="${esc(p.sezione)}" required></div>
+  <div class="fld"><label for="tel">Telefono <small>· facoltativo, lo vede solo il tuo GdL</small></label><input id="tel" type="tel" value="${esc(p.telefono)}"></div>
+  <div class="tabs"><button type="button" data-act="obmode" data-m="scelta" class="${o.mode === 'scelta' ? 'on' : ''}">Sono un Maestro</button><button type="button" data-act="obmode" data-m="gdl" class="${o.mode === 'gdl' ? 'on' : ''}">Sono del GdL o supervisore</button></div>
+  ${o.mode === 'scelta' ? `<div><div class="kicker" style="color:var(--muted);margin-bottom:8px">Il tuo corso</div><div class="cgrid">${grid || '<span class="note">Carico i corsi…</span>'}</div></div>` : '<p class="note">Registri i tuoi dati e Luca ti assegna il ruolo.</p>'}
+  <div class="err" id="err"></div>
+  <button class="btn" type="submit" ${o.mode === 'scelta' && !o.pick ? 'disabled' : ''}>${o.mode === 'scelta' ? (o.pick ? 'Prendo ' + o.pick + ' · ' + esc(o.liberi.find((c) => c.codice === o.pick)?.nome || '') : 'Scegli un corso libero') : 'Invia la richiesta'}</button>
+  <span class="note">Se scegli il corso sbagliato, Luca lo libera in un attimo.</span><button type="button" class="btn alt sm" data-act="logout" style="align-self:flex-start">Esci</button></form></div>`;
+}
+
+function viewIsola() {
+  const p = S.profilo; const mine = myCourse();
+  const prox = S.ms.filter((m) => m.tipo === 'scadenza' && daysTo(m.data) >= 0)[0];
+  const sc = S.ms.filter((m) => daysTo(m.data_fine || m.data) >= 0).slice(0, 5);
+  const d = S.scheda?.dati || {};
+  const n = mine ? (S.schedaCorso === mine ? timbriOf(d) : S.arc.find((x) => x.codice === mine)?.timbri || 0) : 0;
+  const fatte = S.arc.filter((c) => c.stato === 'fatto').length;
+  const c0 = mine ? S.arc.find((x) => x.codice === mine) : null;
+  const hero2 = mine
+    ? `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${n}<span style="font-size:24px;color:var(--muted)">/8</span></b><span>timbri sul passaporto</span><small class="muted">${n < 6 ? 'a 6 diventi Cartografo' : 'sei a un passo dal traguardo'}</small></div>`
+    : `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${fatte}<span style="font-size:24px;color:var(--muted)">/24</span></b><span>schede consegnate</span><small class="muted">${S.arc.filter((c) => c.preso).length} corsi già presi</small></div>`;
+  const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Il passaporto di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 8 · livello ${LEVELS[levelOf(n)]}${n < 8 ? ' · tocca un timbro manuale per segnarlo' : ''}</span></div>
+    <div class="stamps">${STAMPS.map(([k, t, sub, man], i) => { const on = !!d.timbri?.[k]; const stl = on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; return `<button class="stamp" ${man ? `data-act="stamp" data-k="${k}"` : 'disabled style="cursor:default"'} aria-pressed="${on}"><i style="${stl};transform:rotate(${on ? (i % 2 ? 6 : -8) : 0}deg)">${on ? '✓' : i + 1}</i><b>${t}</b><small>${on ? 'timbrato' : sub}</small></button>`; }).join('')}</div></section>` : '';
+  const todo = [['Scrivi «Cosa si fa» in due frasi', 30, len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 20, len(d.output) >= 30], ['Scegli la prova di PO', 20, len(d.prova) >= 15], ['Rispondi alla domanda dello Sbarco', 30, len(d.cornice) >= 40], ['Scegli le etichette', 10, (d.etichette || []).length > 0]];
+  const open = todo.filter((t) => !t[2]).slice(0, 3);
+  const quests = mine ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Missioni di oggi</div><div class="quests">${open.length ? open.map((t) => `<div><span class="box"></span><span>${t[0]}</span><span class="xp">+${t[1]} XP</span></div>`).join('') : '<div><span class="box" style="background:#0b1026;color:var(--amber)">✓</span><span>Tutte le missioni della scheda sono compiute</span></div>'}</div></div>` : '';
+  const ri = S.ri.find((r) => r.entro && daysTo(r.entro) >= 0);
+  const riunione = ri ? `<section style="display:flex;flex-wrap:wrap;border-radius:30px;overflow:hidden;border:1px solid var(--line)"><div style="flex:1 1 200px;max-width:100%;background:var(--mint);color:#0b1026;padding:26px;display:flex;flex-direction:column;justify-content:space-between;gap:20px"><span class="kicker" style="color:#0b1026">Prossima riunione</span><div><div class="display" style="font-size:54px">${dt(ri.entro).getDate()}</div><div class="display" style="font-size:18px;font-weight:700">${dt(ri.entro).toLocaleDateString('it-IT', { month: 'long' }).toUpperCase()}</div></div><span style="font-size:13px;font-weight:700">entro questa data</span></div>
+    <div style="flex:5 1 520px;min-width:0;background:var(--panel);padding:26px 28px;display:flex;flex-direction:column;gap:16px"><h2 class="h2">${esc(ri.titolo)}</h2><span class="note" style="font-size:14px">${esc(ri.obiettivo || '')}</span>
+    <div class="attivita">${ri.riunione_attivita.filter((a) => a.tipo && a.tipo !== 'odg').map((a) => `<div><small>${a.tipo.toUpperCase()} · ${a.durata_min || 10}'</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:12px">${esc(a.testo)}</span></div>`).join('')}</div></div></section>` : '';
+  return `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine ? `${p.ambito || c0?.ambito} · ${mine} ${esc(c0?.nome || '')}` : 'Il mare visto dalla torre'}</span>
+    <h1 class="display h1">L'isola delle<br><span class="amber">tecniche</span></h1><span class="note" style="font-size:16px;max-width:520px">Ventiquattro approdi, un solo mare. Ogni scheda timbrata accende il tuo.</span></div>
+    <div class="row" style="gap:14px">${prox ? `<div class="stat" style="background:var(--coral);color:#0b1026"><b>${daysTo(prox.data)}</b><span>giorni alla consegna</span><small>${fmt(prox.data)} · ${esc(prox.titolo)}</small></div>` : ''}${hero2}</div></section>
+  <section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section>
+  <section class="row" style="align-items:stretch"><div class="panel grow" style="flex:3 1 620px;padding:16px;background:#0f1733;display:flex;flex-direction:column;gap:10px"><div class="mapbox">${mapSvg()}<span class="maptag" style="left:3%;top:10%">LO SBARCO</span><span class="maptag" style="right:3%;top:49%">IL RITORNO</span>${ISLE.map((i) => `<span class="zone" style="left:${i.zx}%;top:${i.zy}%;color:${i.col}">${i.nome}</span>`).join('')}${pinsHtml()}</div>
+    <div class="legend"><span><i style="background:#eef0ff"></i>consegnata</span><span><i style="border:3px solid #eef0ff"></i>in progettazione</span><span><i style="border:2px dashed #7f88bf"></i>non iniziata</span></div></div>
+    <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}${quests}</aside></section>${stampsHtml}${riunione}`;
+}
+
+function viewScheda() {
+  const gdl = isGdl();
+  const scope = S.arc.filter((c) => (ruolo() === 'ambito' ? c.ambito === S.profilo.ambito : true));
+  const code = S.schedaCorso;
+  const c = S.arc.find((x) => x.codice === code);
+  if (!c) return '<p class="note">Nessun corso da mostrare.</p>';
+  const a = AMB[c.ambito]; const d = S.scheda.dati || {};
+  const sel = gdl ? `<div class="fld" style="max-width:360px"><label for="cs">Corso</label><select id="cs">${scope.map((x) => `<option value="${x.codice}" ${x.codice === code ? 'selected' : ''}>${x.codice} · ${esc(x.nome)}</option>`).join('')}</select></div>` : '';
+  const chips = (arr, cur, act, cls) => arr.map((n) => `<button type="button" class="pillbtn ${cls} ${cur.includes(n) ? 'on' : ''}" data-act="${act}" data-v="${esc(n)}" aria-pressed="${cur.includes(n)}">${esc(n)}</button>`).join('');
+  return `${sel}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
+  <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento scheda</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
+  <div class="panel form">
+  <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}"></div>
+  <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· due frasi, dette a un ragazzo di 13 anni</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span></div>
+  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea></div>
+  <div class="fld"><label for="f-prova">4 · Prova di PO <small>· quella che chiude la specialità ${esc((c.specialita || [c.nome])[0] || c.nome)}</small></label><input id="f-prova" data-f="prova" value="${esc(d.prova)}" placeholder="Scrivi la prova di PO"></div>
+  <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div></div>
+  <div class="fld"><label>6 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div></div>
+  <div class="fld"><label for="f-cornice">7 · Aggancio alla cornice <small>· «Cosa sa fare la nostra pattuglia che da sola non sapeva?»</small></label><textarea id="f-cornice" rows="2" data-f="cornice" placeholder="Rispondi alla domanda dello Sbarco, con il tuo corso">${esc(d.cornice)}</textarea></div>
+  <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="timbra" id="timbra">Timbra la scheda</button><span class="save" id="save">${d.timbri?.scheda ? 'Scheda già timbrata' : 'Salvata in automatico'}</span></div></div></div>
+  <aside class="grow" style="flex:1 1 400px;max-width:520px;display:flex;flex-direction:column;gap:14px"><div><div class="kicker amber" style="color:var(--amber)">Il simulatore</div><span class="note">Così i ragazzi vedranno il tuo corso nell'app delle iscrizioni. Scrivi a sinistra: la carta cambia qui.</span></div>
+  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
+  <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, riscrivi «Cosa si fa».</div></div></aside></section>`;
+}
+function refreshScheda() {
+  const d = S.scheda.dati || {}; const cr = crit(d); const done = cr.filter((x) => x[1] === 2).length;
+  const sty = [['Manca', 'var(--coral)'], ['Quasi', 'var(--amber)'], ['Fatto', 'var(--mint)']];
+  const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
+  set('pct', Math.round(done / 7 * 100) + '%');
+  const pb = $('#pbar'); if (pb) pb.style.width = done / 7 * 100 + '%';
+  set('msg', done === 7 ? 'Tutta la scheda è pronta: puoi timbrare.' : done >= 5 ? `Ci sei quasi. Ne mancano ${7 - done} e hai il timbro.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
+  const ch = $('#checks'); if (ch) ch.innerHTML = cr.map(([n, s]) => `<div><span class="pill" style="background:${sty[s][1]}">${sty[s][0]}</span><span>${n}</span></div>`).join('');
+  set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
+  set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
+  set('v-cosa', len(d.cosa) ? d.cosa : 'Qui comparirà quello che scrivi in «Cosa si fa».');
+  set('v-prova', len(d.prova) ? d.prova : 'Da scegliere: la prova di PO che chiude la specialità.');
+  set('v-output', len(d.output) ? d.output : 'Da scrivere.');
+  set('v-cornice', len(d.cornice) ? d.cornice : 'Cosa sa fare la nostra pattuglia che da sola non sapeva?');
+  const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
+  const tb = $('#timbra'); if (tb) { tb.disabled = done < 7 || !!d.timbri?.scheda; tb.textContent = d.timbri?.scheda ? 'Scheda timbrata ✓' : 'Timbra la scheda'; }
+  document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('#etichette .pillbtn').forEach((b) => { const on = (d.etichette || []).includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+
+function viewRiunioni() {
+  return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le quattro <span class="amber">riunioni</span></h1></div><div class="list" style="gap:18px">${S.ri.map((r) => `<section class="panel" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2 class="h2">${esc(r.titolo)}</h2><span class="pill" style="background:var(--amber);color:#0b1026">entro il ${r.entro ? fmt(r.entro, { day: 'numeric', month: 'long' }) : '—'}</span></div>
+  <p class="note" style="font-size:14px;margin:0"><b>Obiettivo.</b> ${esc(r.obiettivo)}</p><p class="note" style="margin:0"><b>Cosa deve uscirne.</b> ${esc(r.attesi)}</p>${r.se_non_succede ? `<p class="note" style="margin:0"><b>Se non succede.</b> ${esc(r.se_non_succede)}</p>` : ''}
+  <div class="attivita">${r.riunione_attivita.map((a) => `<div><small>${(a.tipo || '').toUpperCase()}${a.durata_min ? ' · ' + a.durata_min + "'" : ''}</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:12px">${esc(a.testo)}</span></div>`).join('')}</div></section>`).join('')}</div>`;
+}
+
+function viewCalendario() {
+  const by = {};
+  S.ms.forEach((m) => { const k = dt(m.data).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }); (by[k] = by[k] || []).push(m); });
+  const tipo = { scadenza: ['SCADENZA', 'var(--coral)'], fase: ['FASE', 'var(--sky)'], evento: ['EVENTO', 'var(--mint)'] };
+  return `<div><div class="kicker">La rotta</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove sei, <span class="amber">dove devi andare</span></h1></div>${Object.entries(by).map(([mese, arr]) => `<section class="panel"><h2 class="h2" style="text-transform:capitalize;margin-bottom:14px">${mese}</h2><div class="list">${arr.map((m) => { const g = daysTo(m.data_fine || m.data); const t = tipo[m.tipo] || tipo.evento; return `<div class="item" style="${g < 0 ? 'opacity:.5' : ''}"><div style="display:flex;gap:14px;align-items:center"><span class="display" style="font-size:15px;min-width:88px">${fmtRange(m.data, m.data_fine)}</span><div><b>${esc(m.titolo)}</b>${m.confermata === false ? ' <span class="pill" style="background:var(--amber);color:#0b1026">DA CONFERMARE</span>' : ''}<small>${esc(m.descrizione || '')}</small></div></div><span class="pill" style="background:${t[1]};color:#0b1026">${t[0]}${g >= 0 ? ' · ' + (g === 0 ? 'oggi' : g + ' gg') : ''}</span></div>`; }).join('')}</div></section>`).join('')}`;
+}
+
+async function viewCruscotto() {
+  const [pr, cp] = await Promise.all([sb.from('profili').select('*'), sb.from('capi_corso').select('stato')]);
+  const profili = pr.data || []; const capi = cp.data || [];
+  const maestri = profili.filter((p) => p.ruolo === 'maestro' && p.approvato).length;
+  const fatte = S.arc.filter((c) => c.stato === 'fatto').length;
+  const tim = S.arc.reduce((s, c) => s + c.timbri, 0);
+  const trovati = capi.filter((c) => c.stato === 'Ci sta').length;
+  const kp = [['MAESTRI ENTRATI', maestri, 24, 'var(--mint)'], ['PARTE APP CONSEGNATA', fatte, 24, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, 144, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, 192, 'var(--coral)']];
+  const st = [['Ci sta', '#3de0b5'], ['Contattato', '#ffc233'], ['Da contattare', '#4a5599'], ['Non può', '#ff5d4a']].map(([n, c]) => [n, c, capi.filter((x) => x.stato === n).length]);
+  const prox = S.ms.find((m) => /parte App/i.test(m.titolo) && daysTo(m.data) >= 0);
+  const senza = S.arc.filter((c) => !c.preso).length; const fermi = S.arc.filter((c) => c.preso && c.timbri === 0).length;
+  const pend = profili.filter((p) => !p.approvato).length;
+  const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma il passaporto non ha timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna della parte App è fra ${daysTo(prox.data)} giorni: oggi ${fatte} schede su 24.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
+  return `<div><div class="kicker">Torre di controllo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
+  <section class="kpis">${kp.map(([n, v, t, c]) => `<div class="panel kpi"><small>${n}</small><b style="color:${c}">${v}<span style="font-size:20px;color:#7f88bf"> /${t}</span></b><div class="bar" style="height:8px"><i style="width:${v / t * 100}%;background:${c}"></i></div></div>`).join('')}</section>
+  <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">6 per corso, 2 per istanza · si chiude il 30 aprile</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / 144 * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
+  <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px"><h2 class="h2">Passaporti, corso per corso</h2><span class="muted" style="font-size:12px;font-weight:700">Un quadratino per timbro</span></div>
+  <div class="grid3">${ISLE.map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 8 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
+  ${spinte.length ? `<section class="panel" style="background:var(--coral);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Da guardare oggi</div><h2 class="display" style="font-size:22px;margin:8px 0 12px">Dove serve una spinta</h2><div class="list">${spinte.map(([t, x]) => `<div class="item" style="background:rgba(11,16,38,.12);justify-content:flex-start;gap:14px"><span class="pill" style="background:#0b1026;color:var(--amber)">${t}</span><b style="font-size:14px">${esc(x)}</b></div>`).join('')}</div></section>` : ''}`;
+}
+
+async function viewPersone() {
+  const [pr, co] = await Promise.all([sb.from('profili').select('*').order('creato_il', { ascending: false }), sb.from('corsi').select('codice,nome,ambito').order('ordine')]);
+  const profili = pr.data || []; const corsi = co.data || [];
+  const pend = profili.filter((p) => !p.approvato); const ok = profili.filter((p) => p.approvato);
+  const nm = (p) => (p.nome ? `${esc(p.nome)} ${esc(p.cognome || '')}` : '<i class="muted">nome non ancora inserito</i>');
+  const sez = (p) => `${esc(p.email)}${p.sezione ? ' · ' + esc(p.sezione) : ''}${p.telefono ? ' · ' + esc(p.telefono) : ''}`;
+  const copts = `<option value="">Corso…</option>${corsi.map((c) => `<option value="${c.codice}">${c.codice} · ${esc(c.nome)}</option>`).join('')}`;
+  return `<div><div class="kicker">Chi c'è a bordo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le <span class="amber">persone</span></h1></div>
+  <section class="panel"><h2 class="h2" style="margin-bottom:6px">In attesa di un ruolo (${pend.length})</h2><p class="note" style="margin:0 0 14px">I Maestri si assegnano da soli scegliendo il corso. Qui arrivano GdL e supervisori, o chi non ha ancora scelto.</p><div class="list">${pend.map((p) => `<div class="item" data-uid="${p.user_id}" style="flex-direction:column;align-items:stretch"><div><b>${nm(p)}</b><small>${sez(p)}</small></div><div class="row" style="gap:8px;align-items:center"><select data-r style="max-width:150px"><option value="maestro">Maestro</option><option value="ambito">Supervisore</option><option value="admin">GdL / admin</option></select><select data-a style="max-width:150px"><option value="">Ambito…</option><option>Erranti</option><option>Avamposto</option><option>Crocevia</option></select><select data-c style="max-width:230px">${copts}</select><button class="btn sm" data-act="approva">Assegna</button></div></div>`).join('') || '<span class="note">Nessuno in attesa.</span>'}</div></section>
+  <section class="panel"><h2 class="h2" style="margin-bottom:14px">A bordo (${ok.length})</h2><div class="list">${ok.map((p) => `<div class="item" data-uid="${p.user_id}"><div><b>${nm(p)}</b><small>${sez(p)}</small></div><div style="display:flex;gap:10px;align-items:center"><span class="pill" style="background:var(--mint);color:#0b1026">${p.ruolo === 'maestro' ? 'MAESTRO ' + esc(p.corso) : p.ruolo === 'ambito' ? 'SUPERVISORE ' + esc((p.ambito || '').toUpperCase()) : 'ADMIN'}</span>${p.user_id !== S.session.user.id ? '<button class="btn alt sm" data-act="revoca">Libera ruolo</button>' : ''}</div></div>`).join('')}</div></section>`;
+}
+
+const SOON = {
+  vademecum: ['Il vademecum', 'Tutte le regole e le indicazioni per progettare il corso, navigabili per capitolo. Più la spiegazione specifica di ogni ambito: Erranti, Avamposto, Crocevia.'],
+  po: ['Specialità e prove PO', 'Le prove di ogni specialità, cercabili, con i riferimenti per costruire il corso attorno a quella giusta.'],
+  corso: ['Il corso', 'Qui scrivi il corso vero e proprio, momento per momento: scaletta, materiali con i totali calcolati, piano B, sicurezza e benessere.'],
+  capi: ['Capi Corso', 'La ricerca dei Capi Corso corso per corso: chi è stato contattato, chi ci sta, chi manca. Nomi e telefoni solo per chi ne ha bisogno.'],
+  archivio: ['Archivio', 'Verbali delle riunioni e tutti i documenti prodotti, in un posto solo.'],
+};
+function viewSoon(k) {
+  const [t, x] = SOON[k] || ['In arrivo', ''];
+  return `<div class="soon"><span class="kicker">In costruzione</span><h1 class="display h1" style="font-size:clamp(30px,4vw,46px)">${t}</h1><p class="note" style="font-size:16px;max-width:620px">${x}</p><span class="pill" style="background:var(--amber);color:#0b1026">Questa sezione si accende nei prossimi giorni</span></div>`;
+}
+
+/* ---------- regia ---------- */
+async function render() {
+  const app = $('#app');
+  if (!S.session) { app.innerHTML = viewAuth(); return; }
+  if (!S.profilo || !S.profilo.approvato || !S.profilo.nome) {
+    if (S.profilo?.approvato) S.ob.mode = 'dati';
+    if (S.ob.mode === 'scelta' && !S.ob.liberi.length) S.ob.liberi = (await sb.rpc('corsi_liberi')).data || [];
+    app.innerHTML = viewOnboarding(); return;
+  }
+  const route = (location.hash.replace(/^#\//, '') || 'isola').split('?')[0];
+  app.innerHTML = `<div class="wrap">${header(route)}<main id="main"><p class="note">Carico…</p></main></div>`;
+  const main = $('#main');
+  try {
+    if (route === 'isola') { if (!S.sel) S.sel = myCourse() || 'ER1'; if (myCourse() && S.schedaCorso !== myCourse()) await loadScheda(myCourse()); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola()}</div>`; }
+    else if (route === 'scheda') {
+      const want = myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
+      if (want && S.schedaCorso !== want) await loadScheda(want);
+      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Scrivi la scheda.<br><span class="amber">Guarda la carta.</span></h1></div>${viewScheda()}</div>`;
+      refreshScheda();
+    }
+    else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
+    else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
+    else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
+    else if (route === 'persone' && isAdmin()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewPersone()}</div>`;
+    else main.innerHTML = viewSoon(route);
+  } catch (e) { main.innerHTML = `<p class="err">Qualcosa non va: ${esc(errMsg(e))}</p>`; }
+}
+
+async function boot() {
+  const { data } = await sb.auth.getSession();
+  S.session = data.session;
+  if (S.session) { await loadProfilo(); if (S.profilo?.approvato) await loadCommon(); }
+  await render();
+  sb.auth.onAuthStateChange(async (ev, session) => {
+    if (ev === 'TOKEN_REFRESHED') return;
+    const was = S.session?.user?.id; S.session = session;
+    if (!session) { S.profilo = null; S.scheda = null; S.schedaCorso = null; await render(); return; }
+    if (was !== session.user.id) { await loadProfilo(); if (S.profilo?.approvato) await loadCommon(); await render(); }
+  });
+}
+
+/* ---------- eventi ---------- */
+document.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target; const err = $('#err');
+  if (f.id === 'authform') {
+    const email = $('#em').value.trim(); const password = $('#pw').value; err.textContent = '';
+    const r = S.auth === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password });
+    if (r.error) { err.textContent = r.error.message.includes('Invalid login') ? 'Email o password non corrette.' : r.error.message; return; }
+    if (!r.data.session) err.textContent = 'Controlla la posta: devi confermare l\'email prima di entrare.';
+  }
+  if (f.id === 'obform') {
+    err.textContent = '';
+    const v = { p_nome: $('#nome').value, p_cognome: $('#cognome').value, p_telefono: $('#tel').value, p_sezione: $('#sezione').value };
+    if (S.ob.mode === 'dati') {
+      const r = await sb.rpc('profilo_completa', { ...v, p_ruolo: null, p_ambito: null, p_corso: null });
+      if (r.error) { err.textContent = r.error.message; return; }
+      await loadProfilo(); await loadCommon(); S.ob.mode = 'scelta'; location.hash = '#/isola'; await render(); return;
+    }
+    if (S.ob.mode === 'scelta') {
+      const r = await sb.rpc('profilo_prendi_corso', { ...v, p_corso: S.ob.pick });
+      if (r.error) { err.textContent = r.error.message; S.ob.liberi = (await sb.rpc('corsi_liberi')).data || []; S.ob.pick = ''; await render(); return; }
+      await loadProfilo(); await loadCommon(); location.hash = '#/isola'; await render();
+    } else {
+      const r = await sb.rpc('profilo_completa', { ...v, p_ruolo: null, p_ambito: null, p_corso: null });
+      if (r.error) { err.textContent = r.error.message; return; }
+      S.ob.mode = 'attesa'; await render();
+    }
+  }
+});
+
+document.addEventListener('input', (e) => {
+  const f = e.target.dataset?.f; if (!f || !S.scheda) return;
+  S.scheda.dati = { ...(S.scheda.dati || {}), [f]: e.target.value };
+  refreshScheda(); saveScheda({ [f]: e.target.value });
+});
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'cs') { await loadScheda(e.target.value); await render(); }
+});
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'logout') { await sb.auth.signOut(); S.ob = { mode: 'scelta', liberi: [], pick: '' }; }
+  if (a === 'authtab') { S.auth = b.dataset.m; await render(); }
+  if (a === 'obmode') { S.ob.mode = b.dataset.m; keepOb(); await render(); }
+  if (a === 'pickcorso') { S.ob.pick = b.dataset.code; keepOb(); await render(); }
+  if (a === 'pin') { S.sel = b.dataset.code; await render(); }
+  if (a === 'stamp') {
+    const k = b.dataset.k; const t = { ...(S.scheda.dati.timbri || {}) }; t[k] = !t[k];
+    await saveScheda({ timbri: t }, true);
+    const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; await render();
+  }
+  if (a === 'fisico') { await saveScheda({ fisico: b.dataset.v }); S.scheda.dati.fisico = b.dataset.v; refreshScheda(); }
+  if (a === 'etichetta') {
+    const cur = S.scheda.dati.etichette || []; const v = b.dataset.v;
+    const nx = cur.includes(v) ? cur.filter((x) => x !== v) : cur.length < 3 ? [...cur, v] : cur;
+    S.scheda.dati.etichette = nx; refreshScheda(); saveScheda({ etichette: nx });
+  }
+  if (a === 'timbra') {
+    const t = { ...(S.scheda.dati.timbri || {}), scheda: true };
+    S.scheda.dati.timbri = t;
+    clearTimeout(saveTimer);
+    const stato = 'consegnata_app';
+    const { error } = await sb.from('schede').update({ dati: S.scheda.dati, stato }).eq('corso', S.schedaCorso);
+    if (error) { toast('Errore: ' + error.message); return; }
+    S.scheda.stato = stato; refreshScheda(); toast('Timbro assegnato: scheda consegnata!');
+    S.arc = (await sb.rpc('arcipelago')).data || S.arc;
+  }
+  if (a === 'approva') {
+    const row = b.closest('[data-uid]'); const r = $('[data-r]', row).value; const am = $('[data-a]', row).value; const co = $('[data-c]', row).value;
+    if (r === 'maestro' && !co) return toast('Scegli il corso');
+    if (r === 'ambito' && !am) return toast("Scegli l'ambito");
+    const res = await sb.rpc('profilo_approva', { p_user: row.dataset.uid, p_ruolo: r, p_ambito: r === 'ambito' ? am : null, p_corso: r === 'maestro' ? co : null });
+    if (res.error) return toast(res.error.message);
+    toast('Ruolo assegnato'); await render();
+  }
+  if (a === 'revoca') {
+    const row = b.closest('[data-uid]');
+    if (!confirm('Liberare il ruolo di questa persona? Potrà rifare la scelta.')) return;
+    const res = await sb.rpc('profilo_revoca', { p_user: row.dataset.uid });
+    if (res.error) return toast(res.error.message);
+    toast('Ruolo liberato'); await render();
+  }
+});
+
+function keepOb() {
+  const v = (id) => $('#' + id)?.value;
+  S.profilo = { ...(S.profilo || {}), nome: v('nome') ?? S.profilo?.nome, cognome: v('cognome') ?? S.profilo?.cognome, sezione: v('sezione') ?? S.profilo?.sezione, telefono: v('tel') ?? S.profilo?.telefono };
+}
+
+window.addEventListener('hashchange', render);
+boot();
