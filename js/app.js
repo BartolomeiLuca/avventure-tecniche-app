@@ -32,7 +32,7 @@ const levelOf = (n) => (n >= 8 ? 4 : Math.floor(n / 2) > 3 ? 3 : Math.floor(n / 
 const STATO = { fatto: 'Scheda consegnata', corso: 'In progettazione', vuoto: 'Non ancora iniziata' };
 
 /* ---------- stato ---------- */
-const S = { session: null, profilo: null, arc: [], ms: [], ri: [], scheda: null, schedaCorso: null, sel: null, ob: { mode: 'scelta', liberi: [], pick: '' }, auth: 'login', busy: false };
+const S = { recovery: /type=recovery/.test(location.hash), session: null, profilo: null, arc: [], ms: [], ri: [], scheda: null, schedaCorso: null, sel: null, ob: { mode: 'scelta', liberi: [], pick: '' }, auth: 'login', busy: false };
 let saveTimer = null;
 
 /* ---------- utilità ---------- */
@@ -171,7 +171,14 @@ function viewAuth() {
   <div class="fld"><label for="pw">Password <small>· almeno 8 caratteri</small></label><input id="pw" type="password" minlength="8" autocomplete="${login ? 'current-password' : 'new-password'}" required></div>
   <div class="err" id="err"></div>
   <button class="btn" type="submit">${login ? 'Entra' : 'Crea il mio accesso'}</button>
+  ${login ? '<button type="button" class="btn alt sm" data-act="forgot" style="align-self:flex-start">Password dimenticata?</button>' : ''}
   <span class="note">${login ? 'Prima volta qui? Vai su «Mi registro».' : 'Dopo la registrazione scegli il tuo corso e sei dentro.'}</span></form></div>`;
+}
+
+function viewRecovery() {
+  return `<div class="authwrap"><form class="auth" id="recform"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><div class="kicker">Nuova password</div><h1 class="display" style="font-size:28px;margin-top:8px">Scegline una <span class="amber">nuova</span></h1></div>
+  <div class="fld"><label for="pw1">Nuova password <small>· almeno 8 caratteri</small></label><input id="pw1" type="password" minlength="8" autocomplete="new-password" required></div>
+  <div class="err" id="err"></div><button class="btn" type="submit">Salva e entra</button></form></div>`;
 }
 
 function viewOnboarding() {
@@ -339,6 +346,7 @@ function viewSoon(k) {
 async function render() {
   const app = $('#app');
   if (!S.session) { app.innerHTML = viewAuth(); return; }
+  if (S.recovery) { app.innerHTML = viewRecovery(); return; }
   if (!S.profilo || !S.profilo.approvato || !S.profilo.nome) {
     if (S.profilo?.approvato) S.ob.mode = 'dati';
     if (S.ob.mode === 'scelta' && !S.ob.liberi.length) S.ob.liberi = (await sb.rpc('corsi_liberi')).data || [];
@@ -366,10 +374,12 @@ async function render() {
 async function boot() {
   const { data } = await sb.auth.getSession();
   S.session = data.session;
+  if (S.recovery) history.replaceState(null, '', location.pathname);
   if (S.session) { await loadProfilo(); if (S.profilo?.approvato) await loadCommon(); }
   await render();
   sb.auth.onAuthStateChange(async (ev, session) => {
     if (ev === 'TOKEN_REFRESHED') return;
+    if (ev === 'PASSWORD_RECOVERY') { S.recovery = true; history.replaceState(null, '', location.pathname); S.session = session; await render(); return; }
     const was = S.session?.user?.id; S.session = session;
     if (!session) { S.profilo = null; S.scheda = null; S.schedaCorso = null; await render(); return; }
     if (was !== session.user.id) { await loadProfilo(); if (S.profilo?.approvato) await loadCommon(); await render(); }
@@ -385,6 +395,11 @@ document.addEventListener('submit', async (e) => {
     const r = S.auth === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password });
     if (r.error) { err.textContent = r.error.message.includes('Invalid login') ? 'Email o password non corrette.' : r.error.message; return; }
     if (!r.data.session) err.textContent = 'Controlla la posta: devi confermare l\'email prima di entrare.';
+  }
+  if (f.id === 'recform') {
+    const { error } = await sb.auth.updateUser({ password: $('#pw1').value });
+    if (error) { err.textContent = error.message; return; }
+    S.recovery = false; history.replaceState(null, '', location.pathname + '#/isola'); toast('Password aggiornata'); await render(); return;
   }
   if (f.id === 'obform') {
     err.textContent = '';
@@ -419,6 +434,14 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'logout') { await sb.auth.signOut(); S.ob = { mode: 'scelta', liberi: [], pick: '' }; }
+  if (a === 'forgot') {
+    const email = $('#em').value.trim(); const err = $('#err');
+    if (!email) { err.textContent = "Scrivi prima la tua email qui sopra, poi premi di nuovo."; return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    err.style.color = error ? '' : 'var(--mint)';
+    err.textContent = error ? error.message : 'Se l\'email è registrata, ti arriva il link per scegliere una nuova password.';
+    return;
+  }
   if (a === 'authtab') { S.auth = b.dataset.m; await render(); }
   if (a === 'obmode') { S.ob.mode = b.dataset.m; keepOb(); await render(); }
   if (a === 'pickcorso') { S.ob.pick = b.dataset.code; keepOb(); await render(); }
