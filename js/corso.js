@@ -1,0 +1,190 @@
+/* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
+const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
+const NATURA = [['', 'altro'], ['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
+const SITUAZIONI = ['Pioggia o maltempo', 'Caldo eccessivo', 'Ritardo sul programma', 'Materiali mancanti', 'Infortunio', 'Gruppo poco coinvolto', 'Pochi Capi presenti'];
+const STATI = [['Da contattare', '#4a5599'], ['Contattato', '#ffc233'], ['Ci sta', '#3de0b5'], ['Non può', '#ff5d4a']];
+
+export function createCorso({ sb, esc, toast }) {
+  const Z = { code: null, info: null, mom: [], mat: [], capi: [], open: new Set(), timers: {}, pend: {} };
+  const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+  const dstart = () => { try { return localStorage.getItem('at_dstart') || '09:00'; } catch { return '09:00'; } };
+  const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const hhmm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const durFmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`);
+
+  /* ---------- salvataggio ---------- */
+  function status(txt) { document.querySelectorAll('.czsave').forEach((e) => { e.textContent = txt; }); }
+  async function send(k) {
+    const x = Z.pend[k]; if (!x) return; delete Z.pend[k]; clearTimeout(Z.timers[k]);
+    const { error } = await sb.from(x.table).update(x.body).eq('id', x.id);
+    status(error ? 'Errore: ' + error.message : 'Salvato · ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }));
+  }
+  function patch(table, id, obj) {
+    const k = table + id;
+    Z.pend[k] = { table, id, body: { ...(Z.pend[k]?.body || {}), ...obj } };
+    clearTimeout(Z.timers[k]); status('Salvo…');
+    Z.timers[k] = setTimeout(() => send(k), 600);
+  }
+  const flush = () => Promise.all(Object.keys(Z.pend).map(send));
+
+  /* ---------- calcoli ---------- */
+  const mult = (m) => (m.base === 'per_persona' ? Z.info.ragazzi_per_istanza : m.base === 'per_pattuglia' ? Z.info.pattuglie_per_istanza : 1);
+  const perIst = (m) => num(m.quantita) * mult(m);
+  const totale = (m) => perIst(m) * Z.info.istanze * (m.riutilizzabile ? 1 : Z.info.giorni);
+  const natura = (m) => (m.riutilizzabile ? 'riutilizzabile' : m.monouso ? 'monouso' : m.di_recupero ? 'di_recupero' : '');
+  const f1 = (n) => (Math.round(n * 100) / 100).toLocaleString('it-IT');
+  function timeline() {
+    let t = toMin(dstart()); const out = [];
+    for (const m of Z.mom) {
+      const fisso = toMin(m.ora_fissa ? m.ora_fissa.slice(0, 5) : null);
+      const start = fisso ?? t; const end = start + (m.durata_min || 0);
+      out.push({ id: m.id, start, end, conflitto: fisso != null && fisso < t });
+      t = end;
+    }
+    return out;
+  }
+
+  /* ---------- caricamento ---------- */
+  async function loadCorso(code) {
+    Z.code = code;
+    const [i, m, a] = await Promise.all([
+      sb.from('corsi').select('*').eq('codice', code).single(),
+      sb.from('momenti').select('*').eq('corso', code).order('ordine'),
+      sb.from('materiali').select('*').eq('corso', code).order('nome'),
+    ]);
+    if (i.error) throw i.error; if (m.error) throw m.error; if (a.error) throw a.error;
+    Z.info = i.data; Z.mom = m.data || []; Z.mat = a.data || [];
+  }
+
+  /* ---------- il corso ---------- */
+  const opt = (arr, cur) => arr.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
+  function matRow(m) {
+    return `<div class="mrow" data-mid="${m.id}"><input data-t="materiali" data-id="${m.id}" data-k="nome" value="${esc(m.nome)}" placeholder="Cosa serve" aria-label="Materiale">
+    <input data-t="materiali" data-id="${m.id}" data-k="quantita" data-n="1" inputmode="decimal" value="${esc(m.quantita)}" aria-label="Quantità" style="max-width:76px">
+    <select data-t="materiali" data-id="${m.id}" data-k="base" aria-label="Base">${opt(BASI, m.base)}</select>
+    <select data-t="materiali" data-id="${m.id}" data-k="natura" aria-label="Natura">${opt(NATURA, natura(m))}</select>
+    <label class="chk"><input type="checkbox" data-t="materiali" data-id="${m.id}" data-k="pronto" ${m.pronto ? 'checked' : ''}> pronto</label>
+    <span class="tot" data-mc="${m.id}"></span><button class="x" data-cz="delmat" data-id="${m.id}" aria-label="Elimina materiale">✕</button></div>`;
+  }
+  function momHtml(m, i, tl, can) {
+    const sc = Array.isArray(m.scaletta) ? m.scaletta : [];
+    const mats = Z.mat.filter((x) => x.momento_id === m.id);
+    const fld = (k, label, ph, rows = 2) => `<div class="fld"><label>${label}</label><textarea rows="${rows}" data-t="momenti" data-id="${m.id}" data-k="${k}" placeholder="${ph || ''}">${esc(m[k])}</textarea></div>`;
+    const inp = (k, label, type = 'text', extra = '') => `<div class="fld"><label>${label}</label><input type="${type}" data-t="momenti" data-id="${m.id}" data-k="${k}" ${extra} value="${esc(k === 'ora_fissa' ? (m[k] || '').slice(0, 5) : m[k])}"></div>`;
+    return `<details class="mom" data-mom="${m.id}" ${Z.open.has(m.id) ? 'open' : ''}><summary><span class="n">${i + 1}</span><b data-ttl="${m.id}">${esc(m.titolo)}</b><span class="when" data-when="${m.id}"></span>
+      <span class="mv"><button data-cz="up" data-id="${m.id}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${i === Z.mom.length - 1 ? 'disabled' : ''} aria-label="Sposta giù">↓</button></span></summary>
+      <div class="mbody form">
+      <div class="row" style="gap:12px">${inp('titolo', 'Titolo del momento')}${inp('durata_min', 'Durata (minuti)', 'number', 'min="5" step="5" style="max-width:120px"')}${inp('ora_fissa', 'Ora fissa <small>· solo se non può slittare</small>', 'time')}${inp('affidato_a', 'Chi lo conduce')}</div>
+      ${fld('cosa_si_fa', 'Cosa si fa', 'In due frasi: cosa fanno i ragazzi in questo momento.', 3)}
+      <div class="fld"><label>Scaletta</label><div class="list" style="gap:8px">${sc.map((s, j) => `<div class="srow"><input data-sc="${m.id}" data-j="${j}" data-f="fase" value="${esc(s.fase)}" aria-label="Fase" style="max-width:150px"><textarea rows="2" data-sc="${m.id}" data-j="${j}" data-f="testo" placeholder="Cosa succede in questa fase" aria-label="Testo della fase">${esc(s.testo)}</textarea><button class="x" data-cz="delfase" data-id="${m.id}" data-j="${j}" aria-label="Elimina fase">✕</button></div>`).join('')}</div><button class="btn alt sm" style="align-self:flex-start" data-cz="addfase" data-id="${m.id}">+ fase</button></div>
+      <div class="fld"><label>Materiali <small>· quantità per UNA istanza</small></label><div class="mats">${mats.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</div><button class="btn alt sm" style="align-self:flex-start" data-cz="addmat" data-id="${m.id}">+ materiale</button></div>
+      <div class="fld"><label>Piano B <small>· cosa fai se…</small></label><div class="row" style="gap:8px">${SITUAZIONI.map((s) => `<button type="button" class="pillbtn small ${(m.piano_b_situazioni || []).includes(s) ? 'on' : ''}" data-cz="sit" data-id="${m.id}" data-v="${esc(s)}" aria-pressed="${(m.piano_b_situazioni || []).includes(s)}">${s}</button>`).join('')}</div></div>
+      ${fld('piano_b_note', 'Come si risolve', 'Alternativa concreta per le situazioni segnate sopra.')}
+      <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza · rischi e come si gestiscono', '')}${fld('benessere_note', 'Benessere · acqua, ombra, pause, bisogni particolari', '')}</div>
+      <div class="row" style="gap:12px">${inp('sicurezza_referente', 'Referente sicurezza')}${inp('benessere_referente', 'Referente benessere')}</div>
+      <div><button class="btn alt sm" data-cz="delmom" data-id="${m.id}" style="color:var(--coral)">Elimina questo momento</button></div></div></details>`;
+  }
+  function totaliHtml() {
+    const g = {};
+    Z.mat.forEach((m) => { const k = (m.nome || '').trim().toLowerCase() + '|' + natura(m); g[k] = g[k] || { nome: m.nome, nat: natura(m), per: 0, tot: 0, pronti: 0, n: 0 }; g[k].per += perIst(m); g[k].tot += totale(m); g[k].n++; if (m.pronto) g[k].pronti++; });
+    const rows = Object.values(g).filter((r) => r.nome).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+    if (!rows.length) return '<span class="note">Quando aggiungi i materiali ai momenti, qui compaiono i totali per tutto il campo.</span>';
+    return `<div class="trow head"><span>Materiale</span><span>Per istanza</span><span>Totale corso</span><span>Pronti</span></div>${rows.map((r) => `<div class="trow"><span>${esc(r.nome)}${r.nat ? ` <small class="muted">· ${NATURA.find((n) => n[0] === r.nat)[1]}</small>` : ''}</span><span>${f1(r.per)}</span><b>${f1(r.tot)}</b><span>${r.pronti}/${r.n}</span></div>`).join('')}`;
+  }
+  function refreshDerived() {
+    const tl = timeline();
+    tl.forEach((t) => { const e = document.querySelector(`[data-when="${t.id}"]`); if (e) { e.textContent = `${hhmm(t.start)}–${hhmm(t.end)}`; e.style.color = t.conflitto ? 'var(--coral)' : ''; e.title = t.conflitto ? "L'ora fissa cade prima della fine del momento precedente" : ''; } });
+    const tot = Z.mom.reduce((s, m) => s + (m.durata_min || 0), 0);
+    const e = document.getElementById('czdur'); if (e) e.textContent = durFmt(tot);
+    Z.mat.forEach((m) => { const e2 = document.querySelector(`[data-mc="${m.id}"]`); if (e2) e2.textContent = `${f1(perIst(m))} / ist. · ${f1(totale(m))} tot.`; });
+    const t = document.getElementById('cztot'); if (t) t.innerHTML = totaliHtml();
+  }
+  const selector = (scope) => (scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === Z.code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '');
+
+  async function viewCorso(code, scope, can) {
+    await loadCorso(code);
+    const tl = timeline(); const i = Z.info;
+    const html = `${selector(scope)}<div><div class="kicker">Il corso vero</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${esc(i.nome)}: <span class="amber">momento per momento</span></h1></div>
+    <section class="panel" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between"><span class="note" style="font-size:14px">Ogni giornata ripete lo stesso corso: <b>${i.istanze} istanze</b> in parallelo, <b>${i.giorni} giorni</b>, ${i.ragazzi_per_istanza} ragazzi e ${i.pattuglie_per_istanza} pattuglie per istanza. Le quantità dei materiali si scrivono per <b>una</b> istanza: i totali li calcola l'app.</span>
+    <div class="row" style="gap:18px;align-items:center"><div class="fld"><label for="dstart">Inizio giornata</label><input id="dstart" type="time" value="${dstart()}" style="max-width:120px"></div><div><div class="kicker" style="color:var(--muted)">Durata</div><b class="display" id="czdur" style="font-size:20px"></b></div></div></section>
+    ${can ? '' : '<p class="note">Sola lettura: puoi guardare, non modificare.</p>'}
+    <div class="list" id="czlist" style="gap:12px">${Z.mom.map((m, k) => momHtml(m, k, tl, can)).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun momento ancora. Parti da quello di apertura: aggiungilo qui sotto e trascinalo (con le frecce) nell\'ordine giusto.</span></div>'}</div>
+    ${can ? '<div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addmom">+ Aggiungi un momento</button><span class="save czsave"></span></div>' : ''}
+    <section class="panel"><h2 class="h2" style="margin-bottom:6px">Materiali: i totali per tutto il campo</h2><p class="note" style="margin:0 0 12px">Riutilizzabile = serve una volta per istanza. Monouso, di recupero e il resto si rinnovano ogni giorno (${i.giorni}).</p><div class="totals" id="cztot"></div></section>`;
+    return html;
+  }
+
+  /* ---------- Capi Corso ---------- */
+  async function viewCapi(code, scope, can) {
+    Z.code = code;
+    const [a, b] = await Promise.all([sb.from('capi_corso').select('*').eq('corso', code).order('id'), sb.from('corsi').select('nome').eq('codice', code).single()]);
+    if (a.error) throw a.error; Z.capi = a.data || [];
+    const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length;
+    return `${selector(scope)}<div><div class="kicker">La squadra</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Capi Corso di <span class="amber">${esc(b.data?.nome || code)}</span></h1></div>
+    <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ci stanno <span id="capiok">${ok}</span> su 6</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza · un profilo tecnico e uno educativo · si chiude il 30 aprile</span></div>
+    <div class="seg" id="capiseg" style="margin-top:14px"></div></section>
+    <div class="list" id="capilist" style="gap:12px">${Z.capi.map(capoHtml).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun nome ancora. Aggiungi chi hai in mente anche solo come ipotesi: lo stato dice a che punto sei.</span></div>'}</div>
+    <div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addcapo">+ Aggiungi un Capo Corso</button><span class="save czsave"></span></div>
+    <p class="note">Nomi e contatti li vedono solo il Maestro del corso, il supervisore dell'ambito e il GdL.</p>`;
+  }
+  function capoHtml(c) {
+    const col = STATI.find((s) => s[0] === c.stato)?.[1] || '#4a5599';
+    const f = (k, label, ph, type = 'text') => `<div class="fld grow"><label>${label}</label><input type="${type}" data-t="capi_corso" data-id="${c.id}" data-k="${k}" value="${esc(c[k])}" placeholder="${ph || ''}"></div>`;
+    const sel = (k, label, arr) => `<div class="fld"><label>${label}</label><select data-t="capi_corso" data-id="${c.id}" data-k="${k}">${arr.map((v) => `<option ${v === c[k] ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
+    return `<div class="panel capo" data-capo="${c.id}" style="border-left:6px solid ${col}"><div class="row" style="gap:12px;align-items:flex-end">${f('nome', 'Nome e cognome', 'Chi è')}${f('contatto', 'Telefono o email', '', 'text')}
+    ${sel('profilo', 'Profilo', ['Tecnico', 'Educativo'])}${sel('chi_contatta', 'Lo contatta', ['Il Maestro', 'Luca', 'Patrizia'])}${sel('stato', 'Stato', STATI.map((s) => s[0]))}<button class="x" data-cz="delcapo" data-id="${c.id}" aria-label="Elimina">✕</button></div>${f('note', 'Note', 'Cosa si sono detti, cosa manca')}</div>`;
+  }
+  function refreshCapi() {
+    const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length; const e = document.getElementById('capiok'); if (e) e.textContent = ok;
+    const seg = document.getElementById('capiseg'); if (seg) seg.innerHTML = STATI.map(([n, c]) => `<div style="width:${Z.capi.filter((x) => x.stato === n).length / 6 * 100}%;background:${c}" title="${n}"></div>`).join('');
+    Z.capi.forEach((c) => { const p = document.querySelector(`[data-capo="${c.id}"]`); if (p) p.style.borderLeftColor = STATI.find((s) => s[0] === c.stato)?.[1] || '#4a5599'; });
+  }
+
+  /* ---------- eventi ---------- */
+  async function reorder(id, dir) {
+    const i = Z.mom.findIndex((m) => m.id === id); const j = i + dir; if (j < 0 || j >= Z.mom.length) return false;
+    [Z.mom[i], Z.mom[j]] = [Z.mom[j], Z.mom[i]];
+    await Promise.all(Z.mom.map((m, k) => (m.ordine !== k ? (m.ordine = k, sb.from('momenti').update({ ordine: k }).eq('id', m.id)) : null)).filter(Boolean));
+    return true;
+  }
+  function bind(rerender) {
+    document.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.mom) { d.open ? Z.open.add(d.dataset.mom) : Z.open.delete(d.dataset.mom); } }, true);
+    document.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.id === 'dstart') { try { localStorage.setItem('at_dstart', t.value); } catch { /* ok */ } refreshDerived(); return; }
+      if (t.dataset?.sc) { const m = Z.mom.find((x) => x.id === t.dataset.sc); m.scaletta[+t.dataset.j][t.dataset.f] = t.value; patch('momenti', m.id, { scaletta: m.scaletta }); return; }
+      const tb = t.dataset?.t; if (!tb) return;
+      const id = t.dataset.id; const k = t.dataset.k;
+      const rows = tb === 'momenti' ? Z.mom : tb === 'materiali' ? Z.mat : Z.capi; const r = rows.find((x) => String(x.id) === String(id)); if (!r) return;
+      let val = t.type === 'checkbox' ? t.checked : t.value;
+      if (tb === 'materiali' && k === 'natura') {
+        const up = { riutilizzabile: val === 'riutilizzabile', monouso: val === 'monouso', di_recupero: val === 'di_recupero' }; Object.assign(r, up); patch(tb, id, up); refreshDerived(); return;
+      }
+      if (k === 'quantita') { const n = num(val); r.quantita = n > 0 ? n : r.quantita; if (n > 0) patch(tb, id, { quantita: n }); refreshDerived(); return; }
+      if (k === 'durata_min') { val = Math.max(5, parseInt(val, 10) || 5); }
+      if (k === 'ora_fissa') { val = val || null; }
+      r[k] = val; patch(tb, id, { [k]: val });
+      if (k === 'titolo') { const e2 = document.querySelector(`[data-ttl="${id}"]`); if (e2) e2.textContent = val || 'Senza titolo'; }
+      if (tb === 'capi_corso') refreshCapi(); else refreshDerived();
+    });
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-cz]'); if (!b) return;
+      const a = b.dataset.cz; const id = b.dataset.id;
+      try {
+        await flush();
+        if (a === 'addmom') { const { data, error } = await sb.from('momenti').insert({ corso: Z.code, ordine: Z.mom.length }).select().single(); if (error) throw error; Z.open.add(data.id); await rerender(); }
+        if (a === 'delmom') { if (!confirm('Eliminare questo momento e i suoi materiali?')) return; await sb.from('materiali').delete().eq('momento_id', id); const { error } = await sb.from('momenti').delete().eq('id', id); if (error) throw error; await rerender(); }
+        if (a === 'up' || a === 'down') { e.preventDefault(); Z.open.add(id); if (await reorder(id, a === 'up' ? -1 : 1)) await rerender(); }
+        if (a === 'addmat') { const { error } = await sb.from('materiali').insert({ momento_id: id, corso: Z.code, nome: '', quantita: 1 }); if (error) throw error; Z.open.add(id); await rerender(); }
+        if (a === 'delmat') { const { error } = await sb.from('materiali').delete().eq('id', id); if (error) throw error; await rerender(); }
+        if (a === 'addfase') { const m = Z.mom.find((x) => x.id === id); m.scaletta = [...(m.scaletta || []), { fase: 'Nuova fase', testo: '' }]; await sb.from('momenti').update({ scaletta: m.scaletta }).eq('id', id); await rerender(); }
+        if (a === 'delfase') { const m = Z.mom.find((x) => x.id === id); m.scaletta.splice(+b.dataset.j, 1); await sb.from('momenti').update({ scaletta: m.scaletta }).eq('id', id); await rerender(); }
+        if (a === 'sit') { const m = Z.mom.find((x) => x.id === id); const v = b.dataset.v; const s = m.piano_b_situazioni || []; m.piano_b_situazioni = s.includes(v) ? s.filter((x) => x !== v) : [...s, v]; b.classList.toggle('on'); b.setAttribute('aria-pressed', m.piano_b_situazioni.includes(v)); patch('momenti', id, { piano_b_situazioni: m.piano_b_situazioni }); }
+        if (a === 'addcapo') { const { error } = await sb.from('capi_corso').insert({ corso: Z.code }); if (error) throw error; await rerender(); }
+        if (a === 'delcapo') { if (!confirm('Togliere questa persona dall\'elenco?')) return; const { error } = await sb.from('capi_corso').delete().eq('id', id); if (error) throw error; await rerender(); }
+      } catch (err) { toast('Errore: ' + (err.message || err)); }
+    });
+  }
+  function afterRender(kind) { if (kind === 'corso') refreshDerived(); if (kind === 'capi') refreshCapi(); }
+  return { viewCorso, viewCapi, bind, afterRender, flush, code: () => Z.code };
+}

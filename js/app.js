@@ -1,7 +1,9 @@
 import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { createCorso } from './corso.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+let CZ;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -31,7 +33,7 @@ const LEVELS = ['Naufrago', 'Esploratore', 'Capo spedizione', 'Cartografo', "Mae
 const levelOf = (n) => (n >= 8 ? 4 : Math.floor(n / 2) > 3 ? 3 : Math.floor(n / 2));
 const STATO = { fatto: 'Scheda consegnata', corso: 'In progettazione', vuoto: 'Non ancora iniziata' };
 
-/* ---------- stato ---------- */
+
 const S = { recovery: /type=recovery/.test(location.hash), session: null, profilo: null, arc: [], ms: [], ri: [], scheda: null, schedaCorso: null, sel: null, ob: { mode: 'scelta', liberi: [], pick: '' }, auth: 'login', busy: false };
 let saveTimer = null;
 
@@ -42,6 +44,8 @@ const daysTo = (s) => Math.round((dt(s) - today()) / 86400000);
 const fmt = (s, o = { day: 'numeric', month: 'short' }) => dt(s).toLocaleDateString('it-IT', o);
 const fmtRange = (a, b) => (b && b !== a ? `${fmt(a, { day: 'numeric' })}–${fmt(b)}` : fmt(a));
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+CZ = createCorso({ sb, esc, toast });
+CZ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
 const isGdl = () => ruolo() === 'admin' || ruolo() === 'ambito';
@@ -109,7 +113,7 @@ function header(route) {
   const maestro = p.ruolo === 'maestro';
   const links = [['isola', "L'isola"], ...(isGdl() ? [['cruscotto', 'Cruscotto']] : []), ...(isAdmin() ? [['persone', 'Persone']] : []),
     ['vademecum', 'Vademecum'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
-    ...(isGdl() ? [['capi', 'Capi Corso']] : []), ['archivio', 'Archivio']];
+    ['capi', 'Capi Corso'], ['archivio', 'Archivio']];
   let chip;
   if (maestro) {
     const n = timbriOf(S.scheda?.dati) || S.arc.find((x) => x.codice === p.corso)?.timbri || 0;
@@ -333,8 +337,6 @@ async function viewPersone() {
 const SOON = {
   vademecum: ['Il vademecum', 'Tutte le regole e le indicazioni per progettare il corso, navigabili per capitolo. Più la spiegazione specifica di ogni ambito: Erranti, Avamposto, Crocevia.'],
   po: ['Specialità e prove PO', 'Le prove di ogni specialità, cercabili, con i riferimenti per costruire il corso attorno a quella giusta.'],
-  corso: ['Il corso', 'Qui scrivi il corso vero e proprio, momento per momento: scaletta, materiali con i totali calcolati, piano B, sicurezza e benessere.'],
-  capi: ['Capi Corso', 'La ricerca dei Capi Corso corso per corso: chi è stato contattato, chi ci sta, chi manca. Nomi e telefoni solo per chi ne ha bisogno.'],
   archivio: ['Archivio', 'Verbali delle riunioni e tutti i documenti prodotti, in un posto solo.'],
 };
 function viewSoon(k) {
@@ -344,6 +346,7 @@ function viewSoon(k) {
 
 /* ---------- regia ---------- */
 async function render() {
+  await CZ.flush();
   const app = $('#app');
   if (!S.session) { app.innerHTML = viewAuth(); return; }
   if (S.recovery) { app.innerHTML = viewRecovery(); return; }
@@ -362,6 +365,16 @@ async function render() {
       if (want && S.schedaCorso !== want) await loadScheda(want);
       main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Scrivi la scheda.<br><span class="amber">Guarda la carta.</span></h1></div>${viewScheda()}</div>`;
       refreshScheda();
+    }
+    else if (route === 'corso' || route === 'capi') {
+      const scope = ruolo() === 'maestro' ? S.arc.filter((c) => c.codice === S.profilo.corso) : ruolo() === 'ambito' ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc;
+      const code = (scope.find((c) => c.codice === myCourse()) || scope.find((c) => c.codice === S.czCode) || scope[0])?.codice;
+      if (!code) main.innerHTML = '<p class="note">Nessun corso da mostrare.</p>';
+      else {
+        S.czCode = code;
+        main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true) : await CZ.viewCapi(code, scope, true)}</div>`;
+        CZ.afterRender(route);
+      }
     }
     else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
@@ -427,6 +440,7 @@ document.addEventListener('input', (e) => {
   refreshScheda(); saveScheda({ [f]: e.target.value });
 });
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'czsel') { S.czCode = e.target.value; await render(); return; }
   if (e.target.id === 'cs') { await loadScheda(e.target.value); await render(); }
 });
 
