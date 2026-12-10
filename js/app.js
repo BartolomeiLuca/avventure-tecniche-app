@@ -1,9 +1,10 @@
 import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { createCorso } from './corso.js';
+import { createDoc } from './doc.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-let CZ;
+let CZ; let DOC;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -46,6 +47,7 @@ const fmtRange = (a, b) => (b && b !== a ? `${fmt(a, { day: 'numeric' })}–${fm
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 CZ = createCorso({ sb, esc, toast });
 CZ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+DOC = createDoc({ sb, esc }); DOC.bind();
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
 const isGdl = () => ruolo() === 'admin' || ruolo() === 'ambito';
@@ -335,7 +337,6 @@ async function viewPersone() {
 }
 
 const SOON = {
-  vademecum: ['Il vademecum', 'Tutte le regole e le indicazioni per progettare il corso, navigabili per capitolo. Più la spiegazione specifica di ogni ambito: Erranti, Avamposto, Crocevia.'],
   po: ['Specialità e prove PO', 'Le prove di ogni specialità, cercabili, con i riferimenti per costruire il corso attorno a quella giusta.'],
   archivio: ['Archivio', 'Verbali delle riunioni e tutti i documenti prodotti, in un posto solo.'],
 };
@@ -376,6 +377,7 @@ async function render() {
         CZ.afterRender(route);
       }
     }
+    else if (route === 'vademecum') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('vademecum')}</div>`;
     else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
     else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
