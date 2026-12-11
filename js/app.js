@@ -3,9 +3,10 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { createCorso } from './corso.js';
 import { createDoc } from './doc.js';
 import { createPO } from './po.js';
+import { createBudget } from './budget.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-let CZ; let DOC; let PO;
+let CZ; let DOC; let PO; let BD;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -48,6 +49,8 @@ const fmtRange = (a, b) => (b && b !== a ? `${fmt(a, { day: 'numeric' })}–${fm
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 CZ = createCorso({ sb, esc, toast });
 CZ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+BD = createBudget({ sb, esc, toast });
+BD.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 DOC = createDoc({ sb, esc }); DOC.bind();
 PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 const ruolo = () => S.profilo?.ruolo;
@@ -116,7 +119,7 @@ function header(route) {
   const p = S.profilo;
   const maestro = p.ruolo === 'maestro';
   const links = [['isola', "L'isola"], ...(isGdl() ? [['cruscotto', 'Cruscotto']] : []), ...(isAdmin() ? [['persone', 'Persone']] : []),
-    ['vademecum', 'Vademecum'], ['ambiti', 'Gli ambiti'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
+    ['vademecum', 'Vademecum'], ['ambiti', 'Gli ambiti'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['budget', 'Budget'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
     ['capi', 'Capi Corso'], ['archivio', 'Archivio']];
   let chip;
   if (maestro) {
@@ -344,7 +347,8 @@ async function viewCruscotto() {
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">6 per corso, 2 per istanza · si chiude il 30 aprile</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / 144 * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px"><h2 class="h2">Passaporti, corso per corso</h2><span class="muted" style="font-size:12px;font-weight:700">Un quadratino per timbro</span></div>
   <div class="grid3">${ISLE.map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 8 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
-  ${spinte.length ? `<section class="panel" style="background:var(--coral);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Da guardare oggi</div><h2 class="display" style="font-size:22px;margin:8px 0 12px">Dove serve una spinta</h2><div class="list">${spinte.map(([t, x]) => `<div class="item" style="background:rgba(11,16,38,.12);justify-content:flex-start;gap:14px"><span class="pill" style="background:#0b1026;color:var(--amber)">${t}</span><b style="font-size:14px">${esc(x)}</b></div>`).join('')}</div></section>` : ''}`;
+  ${spinte.length ? `<section class="panel" style="background:var(--coral);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Da guardare oggi</div><h2 class="display" style="font-size:22px;margin:8px 0 12px">Dove serve una spinta</h2><div class="list">${spinte.map(([t, x]) => `<div class="item" style="background:rgba(11,16,38,.12);justify-content:flex-start;gap:14px"><span class="pill" style="background:#0b1026;color:var(--amber)">${t}</span><b style="font-size:14px">${esc(x)}</b></div>`).join('')}</div></section>` : ''}
+  ${await BD.cruscotto(ruolo() === 'ambito' ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc)}`;
 }
 
 async function viewPersone() {
@@ -390,14 +394,19 @@ async function render() {
       main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Scrivi la scheda.<br><span class="amber">Guarda la carta.</span></h1></div>${viewScheda()}</div>`;
       refreshScheda();
     }
-    else if (route === 'corso' || route === 'capi') {
+    else if (route === 'corso' || route === 'capi' || route === 'budget') {
       const scope = ruolo() === 'maestro' ? S.arc.filter((c) => c.codice === S.profilo.corso) : ruolo() === 'ambito' ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc;
       const code = (scope.find((c) => c.codice === myCourse()) || scope.find((c) => c.codice === S.czCode) || scope[0])?.codice;
       if (!code) main.innerHTML = '<p class="note">Nessun corso da mostrare.</p>';
       else {
         S.czCode = code;
-        main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true) : await CZ.viewCapi(code, scope, true)}</div>`;
-        CZ.afterRender(route);
+        if (route === 'budget') {
+          const sel = scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '';
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await BD.view(code, scope, sel, scope.find((c) => c.codice === code).nome)}</div>`;
+        } else {
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true) : await CZ.viewCapi(code, scope, true)}</div>`;
+          CZ.afterRender(route);
+        }
       }
     }
     else if (route === 'vademecum') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('vademecum')}</div>`;
