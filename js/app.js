@@ -2,9 +2,10 @@ import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { createCorso } from './corso.js';
 import { createDoc } from './doc.js';
+import { createPO } from './po.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-let CZ; let DOC;
+let CZ; let DOC; let PO;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -48,6 +49,7 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 CZ = createCorso({ sb, esc, toast });
 CZ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 DOC = createDoc({ sb, esc }); DOC.bind();
+PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
 const isGdl = () => ruolo() === 'admin' || ruolo() === 'ambito';
@@ -168,13 +170,18 @@ function detailPanel() {
 }
 
 /* ---------- viste ---------- */
+function pwField(id, label, autocomplete) {
+  return `<div class="fld"><label for="${id}">${label} <small>· almeno 8 caratteri</small></label><div class="pwbox"><input id="${id}" type="password" minlength="8" autocomplete="${autocomplete}" required><button type="button" class="eye" data-act="pweye" data-for="${id}" aria-label="Mostra la password" aria-pressed="false" title="Mostra / nascondi">${EYE}</button></div></div>`;
+}
+const EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.7 18.7 0 0 1 4.1-5.1M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M1 1l22 22"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function viewAuth() {
   const login = S.auth === 'login';
   return `<div class="authwrap"><form class="auth" id="authform"><img src="${LOGO}" alt="Logo CN27 CNGEI · Coraggiosamente">
   <div><div class="kicker">Campo Nazionale 2027</div><h1 class="display" style="font-size:30px;margin-top:8px">Benvenuto sull'<span class="amber">isola delle tecniche</span></h1></div>
   <div class="tabs"><button type="button" data-act="authtab" data-m="login" class="${login ? 'on' : ''}">Entra</button><button type="button" data-act="authtab" data-m="signup" class="${login ? '' : 'on'}">Mi registro</button></div>
-  <div class="fld"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
-  <div class="fld"><label for="pw">Password <small>· almeno 8 caratteri</small></label><input id="pw" type="password" minlength="8" autocomplete="${login ? 'current-password' : 'new-password'}" required></div>
+  <div class="fld"><label for="em">Email${login ? '' : ' <small>· obbligatoria</small>'}</label><input id="em" type="email" autocomplete="email" required></div>
+  ${pwField('pw', 'Password', login ? 'current-password' : 'new-password')}
   <div class="err" id="err"></div>
   <button class="btn" type="submit">${login ? 'Entra' : 'Crea il mio accesso'}</button>
   ${login ? '<button type="button" class="btn alt sm" data-act="forgot" style="align-self:flex-start">Password dimenticata?</button>' : ''}
@@ -183,7 +190,7 @@ function viewAuth() {
 
 function viewRecovery() {
   return `<div class="authwrap"><form class="auth" id="recform"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><div class="kicker">Nuova password</div><h1 class="display" style="font-size:28px;margin-top:8px">Scegline una <span class="amber">nuova</span></h1></div>
-  <div class="fld"><label for="pw1">Nuova password <small>· almeno 8 caratteri</small></label><input id="pw1" type="password" minlength="8" autocomplete="new-password" required></div>
+  ${pwField('pw1', 'Nuova password', 'new-password')}
   <div class="err" id="err"></div><button class="btn" type="submit">Salva e entra</button></form></div>`;
 }
 
@@ -197,7 +204,7 @@ function viewOnboarding() {
     return `<div class="authwrap"><form class="auth" id="obform"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><div class="kicker">Benvenuto a bordo</div><h1 class="display" style="font-size:28px;margin-top:8px">Come ti <span class="amber">chiami?</span></h1></div>
     <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" required></div></div>
     <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" required></div>
-    <div class="fld"><label for="tel">Telefono <small>· facoltativo</small></label><input id="tel" type="tel"></div>
+    <div class="fld"><label for="tel">Telefono <small>· obbligatorio</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" required></div>
     <div class="err" id="err"></div><button class="btn" type="submit">Entra</button><button type="button" class="btn alt sm" data-act="logout" style="align-self:flex-start">Esci</button></form></div>`;
   }
   const grid = o.liberi.map((c) => {
@@ -209,7 +216,7 @@ function viewOnboarding() {
   <div><div class="kicker">Ultimo passo</div><h1 class="display" style="font-size:28px;margin-top:8px">Chi sei e <span class="amber">dove sbarchi</span></h1></div>
   <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" value="${esc(p.nome)}" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" value="${esc(p.cognome)}" required></div></div>
   <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" value="${esc(p.sezione)}" required></div>
-  <div class="fld"><label for="tel">Telefono <small>· facoltativo, lo vede solo il tuo GdL</small></label><input id="tel" type="tel" value="${esc(p.telefono)}"></div>
+  <div class="fld"><label for="tel">Telefono <small>· obbligatorio, serve al coordinamento per raggiungerti</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" value="${esc(p.telefono)}" required></div>
   <div class="tabs"><button type="button" data-act="obmode" data-m="scelta" class="${o.mode === 'scelta' ? 'on' : ''}">Sono un Maestro</button><button type="button" data-act="obmode" data-m="gdl" class="${o.mode === 'gdl' ? 'on' : ''}">Sono del GdL o supervisore</button></div>
   ${o.mode === 'scelta' ? `<div><div class="kicker" style="color:var(--muted);margin-bottom:8px">Il tuo corso</div><div class="cgrid">${grid || '<span class="note">Carico i corsi…</span>'}</div></div>` : '<p class="note">Registri i tuoi dati e Luca ti assegna il ruolo.</p>'}
   <div class="err" id="err"></div>
@@ -337,7 +344,6 @@ async function viewPersone() {
 }
 
 const SOON = {
-  po: ['Specialità e prove PO', 'Le prove di ogni specialità, cercabili, con i riferimenti per costruire il corso attorno a quella giusta.'],
   archivio: ['Archivio', 'Verbali delle riunioni e tutti i documenti prodotti, in un posto solo.'],
 };
 function viewSoon(k) {
@@ -378,6 +384,7 @@ async function render() {
       }
     }
     else if (route === 'vademecum') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('vademecum')}</div>`;
+    else if (route === 'po') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await PO.view()}</div>`;
     else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
     else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
@@ -418,7 +425,8 @@ document.addEventListener('submit', async (e) => {
   }
   if (f.id === 'obform') {
     err.textContent = '';
-    const v = { p_nome: $('#nome').value, p_cognome: $('#cognome').value, p_telefono: $('#tel').value, p_sezione: $('#sezione').value };
+    const v = { p_nome: $('#nome').value.trim(), p_cognome: $('#cognome').value.trim(), p_telefono: $('#tel').value.trim(), p_sezione: $('#sezione').value.trim() };
+    if ((v.p_telefono.match(/\d/g) || []).length < 6) { err.textContent = 'Il telefono è obbligatorio: scrivi un numero valido.'; return; }
     if (S.ob.mode === 'dati') {
       const r = await sb.rpc('profilo_completa', { ...v, p_ruolo: null, p_ambito: null, p_corso: null });
       if (r.error) { err.textContent = r.error.message; return; }
@@ -449,6 +457,11 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
+  if (a === 'pweye') {
+    const i = document.getElementById(b.dataset.for); const show = i.type === 'password';
+    i.type = show ? 'text' : 'password'; b.innerHTML = show ? EYE_OFF : EYE;
+    b.setAttribute('aria-pressed', show ? 'true' : 'false'); b.setAttribute('aria-label', show ? 'Nascondi la password' : 'Mostra la password'); i.focus(); return;
+  }
   if (a === 'logout') { await sb.auth.signOut(); S.ob = { mode: 'scelta', liberi: [], pick: '' }; }
   if (a === 'forgot') {
     const email = $('#em').value.trim(); const err = $('#err');
