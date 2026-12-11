@@ -4,9 +4,10 @@ import { createCorso } from './corso.js';
 import { createDoc } from './doc.js';
 import { createPO } from './po.js';
 import { createBudget } from './budget.js';
+import { createEquipaggio } from './equipaggio.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-let CZ; let DOC; let PO; let BD;
+let CZ; let DOC; let PO; let BD; let EQ;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -51,6 +52,8 @@ CZ = createCorso({ sb, esc, toast });
 CZ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 BD = createBudget({ sb, esc, toast });
 BD.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+EQ = createEquipaggio({ sb, esc, toast, me: () => S.profilo, arc: () => S.arc, amb: (n) => AMB[n] || { col: 'var(--muted)' } });
+EQ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 DOC = createDoc({ sb, esc }); DOC.bind();
 PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 const ruolo = () => S.profilo?.ruolo;
@@ -120,7 +123,7 @@ function header(route) {
   const maestro = p.ruolo === 'maestro';
   const links = [['isola', "L'isola"], ...(isGdl() ? [['cruscotto', 'Cruscotto']] : []), ...(isAdmin() ? [['persone', 'Persone']] : []),
     ['vademecum', 'Vademecum'], ['ambiti', 'Gli ambiti'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['budget', 'Budget'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
-    ['capi', 'Capi Corso'], ['archivio', 'Archivio']];
+    ['capi', 'Capi Corso'], ['equipaggio', "L'equipaggio"]];
   let chip;
   if (maestro) {
     const n = timbriOf(S.scheda?.dati) || S.arc.find((x) => x.codice === p.corso)?.timbri || 0;
@@ -207,7 +210,7 @@ function viewOnboarding() {
     return `<div class="authwrap"><form class="auth" id="obform"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><div class="kicker">Benvenuto a bordo</div><h1 class="display" style="font-size:28px;margin-top:8px">Come ti <span class="amber">chiami?</span></h1></div>
     <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" required></div></div>
     <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" required></div>
-    <div class="fld"><label for="tel">Telefono <small>· obbligatorio</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" required></div>
+    <div class="fld"><label for="tel">Telefono <small>· obbligatorio, lo vede solo il coordinamento (agli altri Maestri lo mostri tu, se vuoi)</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" required></div>
     <div class="err" id="err"></div><button class="btn" type="submit">Entra</button><button type="button" class="btn alt sm" data-act="logout" style="align-self:flex-start">Esci</button></form></div>`;
   }
   const grid = o.liberi.map((c) => {
@@ -219,7 +222,7 @@ function viewOnboarding() {
   <div><div class="kicker">Ultimo passo</div><h1 class="display" style="font-size:28px;margin-top:8px">Chi sei e <span class="amber">dove sbarchi</span></h1></div>
   <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" value="${esc(p.nome)}" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" value="${esc(p.cognome)}" required></div></div>
   <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" value="${esc(p.sezione)}" required></div>
-  <div class="fld"><label for="tel">Telefono <small>· obbligatorio, serve al coordinamento per raggiungerti</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" value="${esc(p.telefono)}" required></div>
+  <div class="fld"><label for="tel">Telefono <small>· obbligatorio, lo vede solo il coordinamento (agli altri Maestri lo mostri tu, se vuoi)</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" value="${esc(p.telefono)}" required></div>
   <div class="tabs"><button type="button" data-act="obmode" data-m="scelta" class="${o.mode === 'scelta' ? 'on' : ''}">Sono un Maestro</button><button type="button" data-act="obmode" data-m="gdl" class="${o.mode === 'gdl' ? 'on' : ''}">Sono del GdL o supervisore</button></div>
   ${o.mode === 'scelta' ? `<div><div class="kicker" style="color:var(--muted);margin-bottom:8px">Il tuo corso</div><div class="cgrid">${grid || '<span class="note">Carico i corsi…</span>'}</div></div>` : '<p class="note">Registri i tuoi dati e Luca ti assegna il ruolo.</p>'}
   <div class="err" id="err"></div>
@@ -411,6 +414,7 @@ async function render() {
     }
     else if (route === 'vademecum') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('vademecum')}</div>`;
     else if (route === 'ambiti') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('ambiti')}</div>`;
+    else if (route === 'equipaggio') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.view()}</div>`; }
     else if (route === 'po') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await PO.view()}</div>`;
     else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
