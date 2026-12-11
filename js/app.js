@@ -116,7 +116,7 @@ function header(route) {
   const p = S.profilo;
   const maestro = p.ruolo === 'maestro';
   const links = [['isola', "L'isola"], ...(isGdl() ? [['cruscotto', 'Cruscotto']] : []), ...(isAdmin() ? [['persone', 'Persone']] : []),
-    ['vademecum', 'Vademecum'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
+    ['vademecum', 'Vademecum'], ['ambiti', 'Gli ambiti'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
     ['capi', 'Capi Corso'], ['archivio', 'Archivio']];
   let chip;
   if (maestro) {
@@ -401,6 +401,7 @@ async function render() {
       }
     }
     else if (route === 'vademecum') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('vademecum')}</div>`;
+    else if (route === 'ambiti') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('ambiti')}</div>`;
     else if (route === 'po') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await PO.view()}</div>`;
     else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
