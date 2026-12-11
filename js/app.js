@@ -253,6 +253,20 @@ function viewIsola() {
     <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}${quests}</aside></section>${stampsHtml}${riunione}`;
 }
 
+function poField(c, d) {
+  const specs = (c.specialita && c.specialita.length ? c.specialita : [c.nome]);
+  const spec = d.po_spec && specs.includes(d.po_spec) ? d.po_spec : specs[0];
+  const pr = PO.proveFor(spec);
+  const cur = d.po_n || (len(d.prova) ? 4 : 0);
+  const pick = specs.length > 1 ? `<div class="row" style="gap:8px;flex-wrap:wrap">${specs.map((n) => `<button type="button" class="pillbtn ${n === spec ? 'on' : ''}" data-act="pospec" data-v="${esc(n)}" aria-pressed="${n === spec}">${esc(n)}</button>`).join('')}</div>` : '';
+  const opts = pr.map((x) => `<button type="button" class="poopt ${cur === x.n ? 'on' : ''}" data-act="ponum" data-n="${x.n}" aria-pressed="${cur === x.n}"><b>Prova ${x.n}</b><span>${esc(x.testo)}</span></button>`).join('')
+    + `<button type="button" class="poopt ${cur === 4 ? 'on' : ''}" data-act="ponum" data-n="4" aria-pressed="${cur === 4}"><b>Prova 4 · libera</b><span>Proposta dall'Esploratore/trice e/o suggerita dallo staff di Reparto.</span></button>`;
+  return `<div class="fld"><label>4 · Prova di PO <small>· una sola, quella che chiude la specialità ${esc(spec)}</small></label>${pick}
+  ${pr.length ? `<div class="poopts" id="poopts">${opts}</div>` : '<span class="note">Le prove di questa specialità non sono ancora caricate: scrivi qui sotto la prova.</span>'}
+  <input id="f-prova" data-f="prova" value="${esc(d.prova)}" placeholder="Scrivi la prova di PO" ${pr.length && cur !== 4 ? 'hidden' : ''}>
+  <div class="fld" style="margin-top:6px"><label for="f-pnote">Come la copre il tuo corso <small>· facoltativo, una riga</small></label><input id="f-pnote" data-f="prova_note" maxlength="140" value="${esc(d.prova_note)}" placeholder="Es. si chiude con il pane cotto nel forno di terra"></div>
+  <a href="#/po" class="note" data-act="vaipo" data-v="${esc(spec)}">Leggi tutta la specialità: Sapere, Saper fare, Saper essere →</a></div>`;
+}
 function viewScheda() {
   const gdl = isGdl();
   const scope = S.arc.filter((c) => (ruolo() === 'ambito' ? c.ambito === S.profilo.ambito : true));
@@ -268,7 +282,7 @@ function viewScheda() {
   <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}"></div>
   <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· due frasi, dette a un ragazzo di 13 anni</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span></div>
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea></div>
-  <div class="fld"><label for="f-prova">4 · Prova di PO <small>· quella che chiude la specialità ${esc((c.specialita || [c.nome])[0] || c.nome)}</small></label><input id="f-prova" data-f="prova" value="${esc(d.prova)}" placeholder="Scrivi la prova di PO"></div>
+  ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div></div>
   <div class="fld"><label>6 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div></div>
   <div class="fld"><label for="f-cornice">7 · Aggancio alla cornice <small>· «Quale gesto di coraggio rende possibile il tuo corso?»</small></label><textarea id="f-cornice" rows="2" data-f="cornice" placeholder="Es. Crocevia: incontrare chi non conosci. Scrivi dove e come lo vedrete nella giornata.">${esc(d.cornice)}</textarea></div>
@@ -288,7 +302,9 @@ function refreshScheda() {
   set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
   set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
   set('v-cosa', len(d.cosa) ? d.cosa : 'Qui comparirà quello che scrivi in «Cosa si fa».');
-  set('v-prova', len(d.prova) ? d.prova : 'Da scegliere: la prova di PO che chiude la specialità.');
+  const vp = $('#v-prova'); if (vp) vp.innerHTML = len(d.prova) ? esc(d.prova) + (len(d.prova_note) ? `<br><i>${esc(d.prova_note)}</i>` : '') : 'Da scegliere: la prova di PO che chiude la specialità.';
+  document.querySelectorAll('#poopts .poopt').forEach((b) => { const on = Number(b.dataset.n) === (d.po_n || (len(d.prova) ? 4 : 0)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const fp = $('#f-prova'); if (fp && $('#poopts')) fp.hidden = (d.po_n || (len(d.prova) ? 4 : 0)) !== 4;
   set('v-output', len(d.output) ? d.output : 'Da scrivere.');
   set('v-cornice', len(d.cornice) ? d.cornice : 'Dove, oggi, la nostra pattuglia è stata coraggiosa insieme?');
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
@@ -370,6 +386,7 @@ async function render() {
     else if (route === 'scheda') {
       const want = myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
       if (want && S.schedaCorso !== want) await loadScheda(want);
+      await PO.load();
       main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Scrivi la scheda.<br><span class="amber">Guarda la carta.</span></h1></div>${viewScheda()}</div>`;
       refreshScheda();
     }
@@ -480,6 +497,19 @@ document.addEventListener('click', async (e) => {
     await saveScheda({ timbri: t }, true);
     const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; await render();
   }
+  if (a === 'pospec') {
+    const sp = b.dataset.v;
+    S.scheda.dati = { ...S.scheda.dati, po_spec: sp, po_n: undefined, prova: '' };
+    await saveScheda({ po_spec: sp, po_n: null, prova: '' }, true); await render(); return;
+  }
+  if (a === 'ponum') {
+    const n = Number(b.dataset.n); const c = S.arc.find((x) => x.codice === S.schedaCorso); const specs = c?.specialita?.length ? c.specialita : [c?.nome];
+    const sp = S.scheda.dati.po_spec && specs.includes(S.scheda.dati.po_spec) ? S.scheda.dati.po_spec : specs[0];
+    const d0 = S.scheda.dati; const cur0 = d0.po_n || (len(d0.prova) ? 4 : 0); const t = n === 4 ? (cur0 === 4 ? d0.prova || '' : '') : PO.proveFor(sp).find((x) => x.n === n)?.testo || '';
+    const fp = $('#f-prova'); if (fp) fp.value = t;
+    await saveScheda({ po_spec: sp, po_n: n, prova: t }); refreshScheda(); if (n === 4 && fp) fp.focus(); return;
+  }
+  if (a === 'vaipo') { PO.focus(b.dataset.v); return; }
   if (a === 'fisico') { await saveScheda({ fisico: b.dataset.v }); S.scheda.dati.fisico = b.dataset.v; refreshScheda(); }
   if (a === 'etichetta') {
     const cur = S.scheda.dati.etichette || []; const v = b.dataset.v;

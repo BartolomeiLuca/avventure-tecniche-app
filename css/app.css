@@ -225,3 +225,17 @@ mark.hl{background:var(--amber);color:#0b1026;border-radius:4px;padding:0 2px}
 .po-c{font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;border:1px solid var(--line2);color:var(--ink)}
 .po-c.on{background:var(--mint);color:#0b1026;border-color:var(--mint)}
 @media(max-width:700px){.po-grid{grid-template-columns:1fr}}
+
+/* --- PO: sapere / saper fare / saper essere, scelta prova in scheda --- */
+.po-sfe{border-top:1px solid var(--line);padding-top:10px}
+.po-sfe summary{cursor:pointer;font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac)}
+.po-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px}
+.po-3 h4{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.po-3 ul{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.4;color:var(--soft)}
+@media(max-width:1100px){.po-3{grid-template-columns:1fr}}
+.poopts{display:flex;flex-direction:column;gap:8px;margin:4px 0}
+.poopt{display:flex;flex-direction:column;gap:3px;text-align:left;padding:11px 14px;border-radius:14px;background:transparent;color:var(--ink);border:1px solid var(--line2)}
+.poopt b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--amber)}
+.poopt span{font-size:13px;line-height:1.4;font-weight:600}
+.poopt.on{background:var(--amber);border-color:var(--amber);color:#0b1026}
+.poopt.on b{color:#0b1026}
