@@ -28,7 +28,7 @@ export function createCorso({ sb, esc, toast }) {
   const flush = () => Promise.all(Object.keys(Z.pend).map(send));
 
   /* ---------- calcoli ---------- */
-  const mult = (m) => (m.base === 'per_persona' ? Z.info.ragazzi_per_istanza : m.base === 'per_pattuglia' ? Z.info.pattuglie_per_istanza : 1);
+  const mult = (m) => (m.base === 'per_persona' ? Math.ceil(Z.info.ragazzi_per_istanza) : m.base === 'per_pattuglia' ? Math.ceil(Z.info.pattuglie_per_istanza) : 1);
   const perIst = (m) => num(m.quantita) * mult(m);
   const totale = (m) => perIst(m) * Z.info.istanze * (m.riutilizzabile ? 1 : Z.info.giorni);
   const natura = (m) => (m.riutilizzabile ? 'riutilizzabile' : m.monouso ? 'monouso' : m.di_recupero ? 'di_recupero' : '');
@@ -101,11 +101,12 @@ export function createCorso({ sb, esc, toast }) {
   }
   const selector = (scope) => (scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === Z.code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '');
 
-  async function viewCorso(code, scope, can) {
+  async function viewCorso(code, scope, can, extra) {
     await loadCorso(code);
     const tl = timeline(); const i = Z.info;
     const html = `${selector(scope)}<div><div class="kicker">Il corso vero</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${esc(i.nome)}: <span class="amber">momento per momento</span></h1></div>
-    <section class="panel" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between"><span class="note" style="font-size:14px">Ogni giornata ripete lo stesso corso: <b>${i.istanze} istanze</b> in parallelo, <b>${i.giorni} giorni</b>, ${i.ragazzi_per_istanza} ragazzi e ${i.pattuglie_per_istanza} pattuglie per istanza. Le quantità dei materiali si scrivono per <b>una</b> istanza: i totali li calcola l'app.</span>
+    ${extra || ''}
+    <section class="panel" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between"><span class="note" style="font-size:14px">Ogni giornata ripete lo stesso corso: <b>${i.istanze} istanze</b> in parallelo, <b>${i.giorni} giorni</b>, circa <b>${Math.round(i.ragazzi_per_istanza)} ragazzi</b> e <b>${Math.ceil(i.pattuglie_per_istanza)} pattuglie</b> per istanza (la media: può andare da 25 a 35 ragazzi, tieni un margine). Le quantità dei materiali si scrivono per <b>una</b> istanza: i totali li calcola l'app.</span>
     <div class="row" style="gap:18px;align-items:center"><div class="fld"><label for="dstart">Inizio giornata</label><input id="dstart" type="time" value="${dstart()}" style="max-width:120px"></div><div><div class="kicker" style="color:var(--muted)">Durata</div><b class="display" id="czdur" style="font-size:20px"></b></div></div></section>
     ${can ? '' : '<p class="note">Sola lettura: puoi guardare, non modificare.</p>'}
     <div class="list" id="czlist" style="gap:12px">${Z.mom.map((m, k) => momHtml(m, k, tl, can)).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun momento ancora. Parti da quello di apertura: aggiungilo qui sotto e trascinalo (con le frecce) nell\'ordine giusto.</span></div>'}</div>

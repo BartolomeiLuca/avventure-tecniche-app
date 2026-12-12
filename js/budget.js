@@ -3,7 +3,7 @@ const fmtE = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', currency
 const num = (v) => { let t = String(v).trim().replace(/[€\s]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); const n = /^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN; return n; };
 
 export function createBudget({ sb, esc, toast }) {
-  const B = { code: null, bud: null, sp: [] };
+  const B = { code: null, bud: null, sp: [], z: null };
 
   const tot = (rows, stato) => rows.filter((r) => r.stato === stato).reduce((s, r) => s + Number(r.importo), 0);
   function barHtml(sost, prev, tetto) {
@@ -35,16 +35,17 @@ export function createBudget({ sb, esc, toast }) {
 
   async function load(code) {
     B.code = code;
-    const [a, b] = await Promise.all([sb.from('budget_corso').select('*').eq('corso', code).maybeSingle(), sb.from('spese').select('*').eq('corso', code).order('creato_il')]);
+    const [a, b, z] = await Promise.all([sb.from('budget_corso').select('*').eq('corso', code).maybeSingle(), sb.from('spese').select('*').eq('corso', code).order('creato_il'), sb.from('corsi').select('istanze,istanze_base,ragazzi_per_istanza,giorni').eq('codice', code).maybeSingle()]);
     if (a.error) throw a.error; if (b.error) throw b.error;
-    B.bud = a.data; B.sp = b.data || [];
+    B.bud = a.data; B.sp = b.data || []; B.z = z.data || null;
   }
 
   async function view(code, scope, selector, nome) {
     await load(code);
     const b = B.bud; const t = b?.tetto;
+    const nRag = B.z ? Math.round(Number(B.z.ragazzi_per_istanza) * B.z.istanze_base * B.z.giorni) : 0;
     const figs = t != null
-      ? `<div class="bdhead"><div><small>A RAGAZZO</small><b>${fmtE(b.per_ragazzo)}</b></div><div><small>PER ISTANZA</small><b>${fmtE(b.per_istanza)}</b></div><div><small>TOTALE DEL CORSO</small><b class="amber">${fmtE(t)}</b></div></div>
+      ? `<div class="bdhead"><div><small>A RAGAZZO</small><b>${fmtE(b.per_ragazzo)}</b>${nRag ? `<em>su ${nRag} ragazzi in 6 giorni</em>` : ''}</div><div><small>PER ISTANZA</small><b>${fmtE(b.per_istanza)}</b>${B.z ? `<em>su ${B.z.istanze} istanze, tutti i giorni</em>` : ''}</div><div><small>TOTALE DEL CORSO</small><b class="amber">${fmtE(t)}</b><em>il tetto massimo</em></div></div>
          <p class="note" style="margin:8px 0 0">È il <b>tetto massimo di spesa</b> del corso e vale per <b>tutte le istanze e tutti i giorni</b>, non per una giornata.</p>`
       : `<p class="note" style="font-size:15px;margin:0">Per questo corso non c'è un budget assegnato.</p>`;
     return `${selector}<div><div class="kicker">Il tetto</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Il budget di ${esc(nome)}: <span class="amber">quanto puoi spendere</span></h1></div>

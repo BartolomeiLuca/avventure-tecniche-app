@@ -5,9 +5,10 @@ import { createDoc } from './doc.js';
 import { createPO } from './po.js';
 import { createBudget } from './budget.js';
 import { createEquipaggio } from './equipaggio.js';
+import { createNumeri } from './numeri.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-let CZ; let DOC; let PO; let BD; let EQ;
+let CZ; let DOC; let PO; let BD; let EQ; let NUM;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -54,6 +55,7 @@ BD = createBudget({ sb, esc, toast });
 BD.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 EQ = createEquipaggio({ sb, esc, toast, me: () => S.profilo, arc: () => S.arc, amb: (n) => AMB[n] || { col: 'var(--muted)' } });
 EQ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+NUM = createNumeri({ sb, esc, amb: (n) => AMB[n] || { col: 'var(--muted)' } });
 DOC = createDoc({ sb, esc }); DOC.bind();
 PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 const ruolo = () => S.profilo?.ruolo;
@@ -253,6 +255,7 @@ function viewIsola() {
   return `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine ? `${p.ambito || c0?.ambito} · ${mine} ${esc(c0?.nome || '')}` : 'Il mare visto dalla torre'}</span>
     <h1 class="display h1">L'isola delle<br><span class="amber">tecniche</span></h1><span class="note" style="font-size:16px;max-width:520px">Ventiquattro approdi, un solo mare. Ogni scheda timbrata accende il tuo.</span></div>
     <div class="row" style="gap:14px">${prox ? `<div class="stat" style="background:var(--coral);color:#0b1026"><b>${daysTo(prox.data)}</b><span>giorni alla consegna</span><small>${fmt(prox.data)} · ${esc(prox.titolo)}</small></div>` : ''}${hero2}</div></section>
+  ${NUM.home(mine)}
   <section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section>
   <section class="row" style="align-items:stretch"><div class="panel grow" style="flex:3 1 620px;padding:16px;background:#0f1733;display:flex;flex-direction:column;gap:10px"><div class="mapbox">${mapSvg()}<span class="maptag" style="left:3%;top:10%">LA PARTENZA</span><span class="maptag" style="right:3%;top:49%">IL RITORNO</span>${ISLE.map((i) => `<span class="zone" style="left:${i.zx}%;top:${i.zy}%;color:${i.col}">${i.nome}</span>`).join('')}${pinsHtml()}</div>
     <div class="legend"><span><i style="background:#eef0ff"></i>consegnata</span><span><i style="border:3px solid #eef0ff"></i>in progettazione</span><span><i style="border:2px dashed #7f88bf"></i>non iniziata</span></div></div>
@@ -389,7 +392,7 @@ async function render() {
   app.innerHTML = `<div class="wrap">${header(route)}<main id="main"><p class="note">Carico…</p></main></div>`;
   const main = $('#main');
   try {
-    if (route === 'isola') { if (!S.sel) S.sel = myCourse() || 'ER1'; if (myCourse() && S.schedaCorso !== myCourse()) await loadScheda(myCourse()); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola()}</div>`; }
+    if (route === 'isola') { if (!S.sel) S.sel = myCourse() || 'ER1'; if (myCourse() && S.schedaCorso !== myCourse()) await loadScheda(myCourse()); await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola()}</div>`; NUM.animate(main); }
     else if (route === 'scheda') {
       const want = myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
       if (want && S.schedaCorso !== want) await loadScheda(want);
@@ -407,7 +410,9 @@ async function render() {
           const sel = scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '';
           main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await BD.view(code, scope, sel, scope.find((c) => c.codice === code).nome)}</div>`;
         } else {
-          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true) : await CZ.viewCapi(code, scope, true)}</div>`;
+          if (route === 'corso') await NUM.load();
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true, NUM.corsoPanel(code)) : await CZ.viewCapi(code, scope, true)}</div>`;
+          if (route === 'corso') NUM.animate(main);
           CZ.afterRender(route);
         }
       }
