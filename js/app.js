@@ -6,9 +6,10 @@ import { createPO } from './po.js';
 import { createBudget } from './budget.js';
 import { createEquipaggio } from './equipaggio.js';
 import { createNumeri } from './numeri.js';
+import { createSpunti } from './spunti.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-let CZ; let DOC; let PO; let BD; let EQ; let NUM;
+let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -57,6 +58,7 @@ EQ = createEquipaggio({ sb, esc, toast, me: () => S.profilo, arc: () => S.arc, a
 EQ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 NUM = createNumeri({ sb, esc, amb: (n) => AMB[n] || { col: 'var(--muted)' } });
 DOC = createDoc({ sb, esc }); DOC.bind();
+SP = createSpunti({ sb, esc }); SP.bind();
 PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
@@ -124,7 +126,7 @@ function header(route) {
   const p = S.profilo;
   const maestro = p.ruolo === 'maestro';
   const links = [['isola', "L'isola"], ...(isGdl() ? [['cruscotto', 'Cruscotto']] : []), ...(isAdmin() ? [['persone', 'Persone']] : []),
-    ['vademecum', 'Vademecum'], ['ambiti', 'Gli ambiti'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['budget', 'Budget'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
+    ['vademecum', 'Vademecum'], ['spunti', 'Spunti'], ['ambiti', 'Gli ambiti'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['budget', 'Budget'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
     ['capi', 'Capi Corso'], ['equipaggio', "L'equipaggio"]];
   let chip;
   if (maestro) {
@@ -282,7 +284,7 @@ function poField(c, d) {
       + `<button type="button" class="poopt" data-act="poadd" data-n="4"><b>Prova 4 · libera</b><span>La scrivi tu, insieme allo staff di Reparto.</span></button>`;
     adder = `<div class="poadd"><b>Scegli la specialità e la prova</b><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${pills}${sel}</div>${pr.length ? '' : '<span class="note">Le prove di questa specialità non sono ancora caricate: usa la prova 4 e scrivila tu.</span>'}<div class="poopts">${opts}</div><button type="button" class="pillbtn" data-act="poclose">Annulla</button></div>`;
   } else adder = `<button type="button" class="pillbtn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)" data-act="poopen">${list.length ? '+ Aggiungi un’altra prova (altra specialità o altra prova della stessa)' : '+ Scegli la prova di PO'}</button>`;
-  return `<div class="fld"><label>4 · Prove di PO <small>· una principale, poi quante secondarie vuoi: anche di altre specialità, anche di un’altra area. Al rientro il Capo Reparto riconosce le prove svolte.</small></label>${cards}${adder}</div>`;
+  return `<div class="fld"><label>4 · Prove di PO <small>· una principale, poi quante secondarie vuoi: anche di altre specialità, anche di un’altra area. Al rientro il Capo Reparto riconosce le prove svolte.</small> ${SP.mini('po')}</label>${cards}${adder}</div>`;
 }
 function viewScheda() {
   const gdl = isGdl();
@@ -295,10 +297,11 @@ function viewScheda() {
   const chips = (arr, cur, act, cls) => arr.map((n) => `<button type="button" class="pillbtn ${cls} ${cur.includes(n) ? 'on' : ''}" data-act="${act}" data-v="${esc(n)}" aria-pressed="${cur.includes(n)}">${esc(n)}</button>`).join('');
   return `${sel}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
   <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento scheda</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
+  ${SP.bar(['protagonismo', 'brave', 'ruoli', 'output', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i 6 requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
   <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}"></div>
   <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· due frasi, dette a un ragazzo di 13 anni</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span></div>
-  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea></div>
+  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea></div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div></div>
   <div class="fld"><label>6 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div></div>
@@ -417,13 +420,14 @@ async function render() {
           main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await BD.view(code, scope, sel, scope.find((c) => c.codice === code).nome)}</div>`;
         } else {
           if (route === 'corso') await NUM.load();
-          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true, NUM.corsoPanel(code)) : await CZ.viewCapi(code, scope, true)}</div>`;
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true, NUM.corsoPanel(code) + SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, true)}</div>`;
           if (route === 'corso') NUM.animate(main);
           CZ.afterRender(route);
         }
       }
     }
     else if (route === 'vademecum') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('vademecum')}</div>`;
+    else if (route === 'spunti') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await SP.view()}</div>`;
     else if (route === 'ambiti') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('ambiti')}</div>`;
     else if (route === 'equipaggio') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.view()}</div>`; }
     else if (route === 'po') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await PO.view()}</div>`;
