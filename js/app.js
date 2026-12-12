@@ -62,7 +62,8 @@ SP = createSpunti({ sb, esc }); SP.bind();
 PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
-const isGdl = () => ruolo() === 'admin' || ruolo() === 'ambito';
+const isGdl = () => ['admin', 'ambito', 'settore'].includes(ruolo());
+const RUOLO_ETI = (p) => (p.ruolo === 'maestro' ? 'MAESTRO ' + (p.corso || '') : p.ruolo === 'ambito' ? 'RESPONSABILE DI CONTESTO · ' + (p.ambito || '').toUpperCase() : p.ruolo === 'settore' ? 'RESPONSABILE SETTORE' : 'RESPONSABILE AT');
 const nomeCorso = (c) => S.arc.find((x) => x.codice === c)?.nome || c;
 function errMsg(e) { const m = e?.message || String(e); return m.replace(/^.*?:\s*/, (x) => (x.length < 30 ? '' : x)); }
 
@@ -87,7 +88,7 @@ async function loadScheda(code) {
   S.schedaCorso = code;
 }
 const myCourse = () => (ruolo() === 'maestro' ? S.profilo.corso : null);
-/* scrive solo il Maestro del corso; admin e supervisori guardano (stessa regola nel database) */
+/* scrive solo il Maestro del corso; responsabili e Settore guardano (stessa regola nel database) */
 const canWrite = (code) => ruolo() === 'maestro' && !!code && S.profilo.corso === code;
 function lockMain(main) {
   main.querySelectorAll('input,textarea').forEach((e) => { e.readOnly = true; });
@@ -143,7 +144,7 @@ function header(route) {
     chip = `<div class="av">${esc(p.corso)}</div><div><div class="lv">LV ${levelOf(n) + 1} · ${LEVELS[levelOf(n)].toUpperCase()}</div><div class="bar"><i style="width:${n / 8 * 100}%"></i></div><button data-act="logout">Esci</button></div>`;
   } else {
     const ini = ((p.nome || '?')[0] + ((p.cognome || '?')[0])).toUpperCase();
-    chip = `<div class="av" style="background:var(--amber)">${esc(ini)}</div><div><div class="lv">${p.ruolo === 'admin' ? 'GDL · ADMIN' : 'SUPERVISORE ' + esc((p.ambito || '').toUpperCase())}</div><button data-act="logout">Esci</button></div>`;
+    chip = `<div class="av" style="background:var(--amber)">${esc(ini)}</div><div><div class="lv">${esc(RUOLO_ETI(p))}</div><button data-act="logout">Esci</button></div>`;
   }
   return `<header class="top"><a class="brand" href="#/isola"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><b>AVVENTURE TECNICHE</b><span>Campo Nazionale 2027 · tavolo dei Maestri</span></div></a>
   <nav class="nav">${links.map(([k, l]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${l}</a>`).join('')}</nav><div class="chip">${chip}</div></header>`;
@@ -236,8 +237,8 @@ function viewOnboarding() {
   <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" value="${esc(p.nome)}" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" value="${esc(p.cognome)}" required></div></div>
   <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" value="${esc(p.sezione)}" required></div>
   <div class="fld"><label for="tel">Telefono <small>· obbligatorio, lo vedono gli altri Maestri e il coordinamento</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" value="${esc(p.telefono)}" required></div>
-  <div class="tabs"><button type="button" data-act="obmode" data-m="scelta" class="${o.mode === 'scelta' ? 'on' : ''}">Sono un Maestro</button><button type="button" data-act="obmode" data-m="gdl" class="${o.mode === 'gdl' ? 'on' : ''}">Sono del GdL o supervisore</button></div>
-  ${o.mode === 'scelta' ? `<div><div class="kicker" style="color:var(--muted);margin-bottom:8px">Il tuo corso</div><div class="cgrid">${grid || '<span class="note">Carico i corsi…</span>'}</div></div>` : '<p class="note">Registri i tuoi dati e Luca ti assegna il ruolo.</p>'}
+  <div class="tabs"><button type="button" data-act="obmode" data-m="scelta" class="${o.mode === 'scelta' ? 'on' : ''}">Sono un Maestro</button><button type="button" data-act="obmode" data-m="gdl" class="${o.mode === 'gdl' ? 'on' : ''}">Sono un Responsabile</button></div>
+  ${o.mode === 'scelta' ? `<div><div class="kicker" style="color:var(--muted);margin-bottom:8px">Il tuo corso</div><div class="cgrid">${grid || '<span class="note">Carico i corsi…</span>'}</div></div>` : '<p class="note">Responsabili di Settore, di AT e di Contesto: entrate con la vostra email CNGEI e il ruolo è già pronto. Se non lo vedete, scrivete a Luca.</p>'}
   <div class="err" id="err"></div>
   <button class="btn" type="submit" ${o.mode === 'scelta' && !o.pick ? 'disabled' : ''}>${o.mode === 'scelta' ? (o.pick ? 'Prendo ' + o.pick + ' · ' + esc(o.liberi.find((c) => c.codice === o.pick)?.nome || '') : 'Scegli un corso libero') : 'Invia la richiesta'}</button>
   <span class="note">Se scegli il corso sbagliato, Luca lo libera in un attimo.</span><button type="button" class="btn alt sm" data-act="logout" style="align-self:flex-start">Esci</button></form></div>`;
@@ -387,8 +388,8 @@ async function viewPersone() {
   const sez = (p) => `${esc(p.email)}${p.sezione ? ' · ' + esc(p.sezione) : ''}${p.telefono ? ' · ' + esc(p.telefono) : ''}`;
   const copts = `<option value="">Corso…</option>${corsi.map((c) => `<option value="${c.codice}">${c.codice} · ${esc(c.nome)}</option>`).join('')}`;
   return `<div><div class="kicker">Chi c'è a bordo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le <span class="amber">persone</span></h1></div>
-  <section class="panel"><h2 class="h2" style="margin-bottom:6px">In attesa di un ruolo (${pend.length})</h2><p class="note" style="margin:0 0 14px">I Maestri si assegnano da soli scegliendo il corso. Qui arrivano GdL e supervisori, o chi non ha ancora scelto.</p><div class="list">${pend.map((p) => `<div class="item" data-uid="${p.user_id}" style="flex-direction:column;align-items:stretch"><div><b>${nm(p)}</b><small>${sez(p)}</small></div><div class="row" style="gap:8px;align-items:center"><select data-r style="max-width:150px"><option value="maestro">Maestro</option><option value="ambito">Supervisore</option><option value="admin">GdL / admin</option></select><select data-a style="max-width:150px"><option value="">Ambito…</option><option>Erranti</option><option>Avamposto</option><option>Crocevia</option></select><select data-c style="max-width:230px">${copts}</select><button class="btn sm" data-act="approva">Assegna</button></div></div>`).join('') || '<span class="note">Nessuno in attesa.</span>'}</div></section>
-  <section class="panel"><h2 class="h2" style="margin-bottom:14px">A bordo (${ok.length})</h2><div class="list">${ok.map((p) => `<div class="item" data-uid="${p.user_id}"><div><b>${nm(p)}</b><small>${sez(p)}</small></div><div style="display:flex;gap:10px;align-items:center"><span class="pill" style="background:var(--mint);color:#0b1026">${p.ruolo === 'maestro' ? 'MAESTRO ' + esc(p.corso) : p.ruolo === 'ambito' ? 'SUPERVISORE ' + esc((p.ambito || '').toUpperCase()) : 'ADMIN'}</span>${p.user_id !== S.session.user.id ? '<button class="btn alt sm" data-act="revoca">Libera ruolo</button>' : ''}</div></div>`).join('')}</div></section>`;
+  <section class="panel"><h2 class="h2" style="margin-bottom:6px">In attesa di un ruolo (${pend.length})</h2><p class="note" style="margin:0 0 14px">I Maestri si assegnano da soli scegliendo il corso. Qui arrivano i Responsabili senza email pre-ammessa, o chi non ha ancora scelto.</p><div class="list">${pend.map((p) => `<div class="item" data-uid="${p.user_id}" style="flex-direction:column;align-items:stretch"><div><b>${nm(p)}</b><small>${sez(p)}</small></div><div class="row" style="gap:8px;align-items:center"><select data-r style="max-width:150px"><option value="maestro">Maestro</option><option value="ambito">Responsabile di Contesto</option><option value="admin">Responsabile AT</option><option value="settore">Responsabile di Settore</option></select><select data-a style="max-width:150px"><option value="">Contesto…</option><option>Erranti</option><option>Avamposto</option><option>Crocevia</option></select><select data-c style="max-width:230px">${copts}</select><button class="btn sm" data-act="approva">Assegna</button></div></div>`).join('') || '<span class="note">Nessuno in attesa.</span>'}</div></section>
+  <section class="panel"><h2 class="h2" style="margin-bottom:14px">A bordo (${ok.length})</h2><div class="list">${ok.map((p) => `<div class="item" data-uid="${p.user_id}"><div><b>${nm(p)}</b><small>${sez(p)}</small></div><div style="display:flex;gap:10px;align-items:center"><span class="pill" style="background:var(--mint);color:#0b1026">${esc(RUOLO_ETI(p))}</span>${p.user_id !== S.session.user.id ? '<button class="btn alt sm" data-act="revoca">Libera ruolo</button>' : ''}</div></div>`).join('')}</div></section>`;
 }
 
 const SOON = {
@@ -583,7 +584,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'approva') {
     const row = b.closest('[data-uid]'); const r = $('[data-r]', row).value; const am = $('[data-a]', row).value; const co = $('[data-c]', row).value;
     if (r === 'maestro' && !co) return toast('Scegli il corso');
-    if (r === 'ambito' && !am) return toast("Scegli l'ambito");
+    if (r === 'ambito' && !am) return toast('Scegli il contesto');
     const res = await sb.rpc('profilo_approva', { p_user: row.dataset.uid, p_ruolo: r, p_ambito: r === 'ambito' ? am : null, p_corso: r === 'maestro' ? co : null });
     if (res.error) return toast(res.error.message);
     toast('Ruolo assegnato'); await render();

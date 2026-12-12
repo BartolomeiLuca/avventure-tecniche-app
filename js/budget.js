@@ -25,8 +25,8 @@ export function createBudget({ sb, esc, toast }) {
     return `<div class="bdhead"><div><small>SOSTENUTO</small><b style="color:var(--mint)">${fmtE(sost)}</b></div><div><small>PREVISTO</small><b style="color:var(--amber)">${fmtE(prev)}</b></div>
       <div><small>${t != null ? 'DISPONIBILE' : 'TETTO'}</small><b style="color:${left != null && left < 0 ? 'var(--coral)' : 'var(--ink)'}">${t != null ? fmtE(left) : '—'}</b></div></div>
       ${barHtml(sost, prev, t || 0)}
-      ${left != null && left < 0 ? `<p class="note" style="color:var(--coral);font-weight:700;margin:6px 0 0">Hai superato il tetto di ${fmtE(-left)}. Parlane con il tuo supervisore prima di spendere altro.</p>` : ''}
-      <div class="list" style="margin-top:14px">${rows || '<p class="note" style="margin:0">Nessuna spesa ancora. Scrivi qui ogni acquisto che prevedi o che hai fatto: il GdL vede i totali aggiornati.</p>'}</div>
+      ${left != null && left < 0 ? `<p class="note" style="color:var(--coral);font-weight:700;margin:6px 0 0">Hai superato il tetto di ${fmtE(-left)}. Parlane con il tuo Responsabile di Contesto prima di spendere altro.</p>` : ''}
+      <div class="list" style="margin-top:14px">${rows || '<p class="note" style="margin:0">Nessuna spesa ancora. Scrivi qui ogni acquisto che prevedi o che hai fatto: i Responsabili vedono i totali aggiornati.</p>'}</div>
       <form class="bdform" data-bd="form" autocomplete="off"><div class="fld"><label for="sp-voce">Voce</label><input id="sp-voce" maxlength="120" required placeholder="Es. 20 pali di castagno"></div>
       <div class="fld" style="max-width:140px"><label for="sp-imp">Importo €</label><input id="sp-imp" inputmode="decimal" required placeholder="120,00"></div>
       <div class="fld" style="max-width:150px"><label for="sp-stato">Stato</label><select id="sp-stato"><option value="prevista">Prevista</option><option value="sostenuta">Già pagata</option></select></div>
@@ -52,7 +52,7 @@ export function createBudget({ sb, esc, toast }) {
     <section class="panel"><h2 class="h2" style="margin-bottom:12px">Quanto hai a disposizione</h2>${figs}</section>
     <section class="panel bdcols"><div><h3 class="h3">Incluso</h3>${li(b?.incluso || [])}</div><div><h3 class="h3">Escluso</h3>${li(b?.escluso || [])}</div></section>
     <section class="panel" id="bdspese"><h2 class="h2" style="margin-bottom:12px">Come sta andando</h2><div id="bdbody">${speseHtml()}</div></section>
-    <p class="note">Questo budget lo vedono il Maestro del corso, il supervisore dell'ambito e il GdL.</p>`;
+    <p class="note">Questo budget lo vedono il Maestro del corso, il Responsabile di Contesto e i Responsabili AT.</p>`;
   }
 
   async function cruscotto(corsi) {

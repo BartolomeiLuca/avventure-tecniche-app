@@ -32,7 +32,7 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
     const bio = CAMPI.map(([k, t]) => (r[k] ? `<div><small>${t.toUpperCase()}</small><p>${esc(r[k])}</p></div>` : '')).join('');
     const ct = contatti(r);
     return `<article class="panel eqc" data-q="${esc((nomeC(r) + ' ' + (r.sezione || '') + ' ' + (r.corso || '') + ' ' + (c?.nome || '')).toLowerCase())}">
-      <div class="eqh">${bollo(r)}<div><b class="display" style="font-size:18px">${esc(nomeC(r))}</b><div class="note" style="font-size:13px;margin:0">${esc(r.sezione || '')}${c ? ` · <b>${esc(c.codice)}</b> ${esc(c.nome)}` : ''}</div></div>${c ? gemello(c.codice) : ''}</div>
+      <div class="eqh">${bollo(r)}<div><b class="display" style="font-size:18px">${esc(nomeC(r))}</b><div class="note" style="font-size:13px;margin:0">${esc(r.sezione || '')}${c ? ` · <b>${esc(c.codice)}</b> ${esc(c.nome)}` : ''}${r.ruolo && r.ruolo !== 'maestro' ? `<br><b>${esc(({ admin: 'Responsabile AT', ambito: 'Responsabile di Contesto · ' + (r.ambito || ''), settore: 'Responsabile Settore' })[r.ruolo] || '')}</b>` : ''}</div></div>${c ? gemello(c.codice) : ''}</div>
       ${bio ? `<div class="eqbio">${bio}</div>` : '<p class="note" style="margin:0">Non ha ancora scritto il suo biglietto.</p>'}
       ${ct ? `<div class="eqct">${ct}</div>` : ''}</article>`;
   }
@@ -64,7 +64,7 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
       ${miaHtml()}${gemelliHtml()}
       <div class="fld" style="max-width:360px"><label for="eq-q">Cerca</label><input id="eq-q" type="search" placeholder="Nome, sezione o corso" autocomplete="off"></div>
       ${sezioni}
-      ${coord.length ? `<section class="eqsec"><h2 class="kicker" style="color:var(--muted);border-bottom:2px solid var(--line2);padding-bottom:6px">COORDINAMENTO E SUPERVISORI</h2><div class="eqgrid">${coord.map(card).join('')}</div></section>` : ''}
+      ${coord.length ? `<section class="eqsec"><h2 class="kicker" style="color:var(--muted);border-bottom:2px solid var(--line2);padding-bottom:6px">RESPONSABILI</h2><div class="eqgrid">${coord.map(card).join('')}</div></section>` : ''}
       <p class="note">Qui compaiono solo le persone approvate. Foto e biglietto li vedono solo gli iscritti all'app.</p>`;
   }
 
