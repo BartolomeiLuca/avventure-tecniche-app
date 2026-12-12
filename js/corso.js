@@ -118,11 +118,11 @@ export function createCorso({ sb, esc, toast }) {
   /* ---------- Capi Corso ---------- */
   async function viewCapi(code, scope, can) {
     Z.code = code;
-    const [a, b] = await Promise.all([sb.from('capi_corso').select('*').eq('corso', code).order('id'), sb.from('corsi').select('nome').eq('codice', code).single()]);
-    if (a.error) throw a.error; Z.capi = a.data || [];
+    const [a, b] = await Promise.all([sb.from('capi_corso').select('*').eq('corso', code).order('id'), sb.from('corsi').select('nome,capi_corso').eq('codice', code).single()]);
+    if (a.error) throw a.error; Z.capi = a.data || []; Z.capiTot = b.data?.capi_corso || 6;
     const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length;
     return `${selector(scope)}<div><div class="kicker">La squadra</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Capi Corso di <span class="amber">${esc(b.data?.nome || code)}</span></h1></div>
-    <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ci stanno <span id="capiok">${ok}</span> su 6</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza · un profilo tecnico e uno educativo · si chiude il 30 aprile</span></div>
+    <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ci stanno <span id="capiok">${ok}</span> su ${Z.capiTot}</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza · un profilo tecnico e uno educativo · si chiude il 30 aprile</span></div>
     <div class="seg" id="capiseg" style="margin-top:14px"></div></section>
     <div class="list" id="capilist" style="gap:12px">${Z.capi.map(capoHtml).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun nome ancora. Aggiungi chi hai in mente anche solo come ipotesi: lo stato dice a che punto sei.</span></div>'}</div>
     <div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addcapo">+ Aggiungi un Capo Corso</button><span class="save czsave"></span></div>
@@ -137,7 +137,7 @@ export function createCorso({ sb, esc, toast }) {
   }
   function refreshCapi() {
     const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length; const e = document.getElementById('capiok'); if (e) e.textContent = ok;
-    const seg = document.getElementById('capiseg'); if (seg) seg.innerHTML = STATI.map(([n, c]) => `<div style="width:${Z.capi.filter((x) => x.stato === n).length / 6 * 100}%;background:${c}" title="${n}"></div>`).join('');
+    const seg = document.getElementById('capiseg'); if (seg) seg.innerHTML = STATI.map(([n, c]) => `<div style="width:${Z.capi.filter((x) => x.stato === n).length / (Z.capiTot || 6) * 100}%;background:${c}" title="${n}"></div>`).join('');
     Z.capi.forEach((c) => { const p = document.querySelector(`[data-capo="${c.id}"]`); if (p) p.style.borderLeftColor = STATI.find((s) => s[0] === c.stato)?.[1] || '#4a5599'; });
   }
 
