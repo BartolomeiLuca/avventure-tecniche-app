@@ -12,6 +12,23 @@ export function createPO({ sb, esc, me }) {
 
   const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+  /* corsi per specialità: quella principale del corso + le prove scelte nelle schede (anche secondarie, anche di altre specialità) */
+  function buildCorsi(corsiRows, collegamenti) {
+    const corsi = {};
+    (corsiRows || []).forEach((r) => (r.specialita || []).forEach((n) => { (corsi[norm(n)] ||= []).push(r); }));
+    const byCode = Object.fromEntries((corsiRows || []).map((r) => [r.codice, r]));
+    (collegamenti || []).forEach((r) => {
+      const k = norm(r.specialita); const cc = byCode[r.corso];
+      if (cc && !(corsi[k] ||= []).some((x) => x.codice === cc.codice)) corsi[k].push(cc);
+    });
+    return corsi;
+  }
+  /* le schede cambiano mentre l'app è aperta: a ogni apertura della pagina si rileggono i collegamenti */
+  async function refreshCorsi() {
+    const [c, l] = await Promise.all([sb.from('corsi').select('codice,nome,ambito,specialita').order('ordine'), sb.rpc('po_collegamenti')]);
+    if (!c.error) D.corsi = buildCorsi(c.data, l?.data);
+  }
+
   async function load() {
     if (D) return D;
     const [s, p, c, l] = await Promise.all([
@@ -23,14 +40,7 @@ export function createPO({ sb, esc, me }) {
     if (s.error) throw s.error;
     const prove = {};
     (p.data || []).forEach((r) => { (prove[r.specialita] ||= []).push(r); });
-    const corsi = {};
-    (c.data || []).forEach((r) => (r.specialita || []).forEach((n) => { (corsi[norm(n)] ||= []).push(r); }));
-    /* prove scelte nelle schede dei corsi (anche secondarie, anche di altre specialità) */
-    const byCode = Object.fromEntries((c.data || []).map((r) => [r.codice, r]));
-    (l?.data || []).forEach((r) => {
-      const k = norm(r.specialita); const cc = byCode[r.corso];
-      if (cc && !(corsi[k] ||= []).some((x) => x.codice === cc.codice)) corsi[k].push(cc);
-    });
+    const corsi = buildCorsi(c.data, l?.data);
     try { SFE = await (await fetch('data/sfe.json', { cache: 'no-cache' })).json(); } catch { SFE = {}; }
     const sfeN = {}; Object.entries(SFE).forEach(([k, v]) => { sfeN[norm(k)] = v; });
     D = { spec: s.data || [], prove, corsi, sfe: sfeN };
@@ -94,6 +104,7 @@ export function createPO({ sb, esc, me }) {
 
   async function view() {
     await load();
+    await refreshCorsi();
     return `<div class="docbar"><div><div class="kicker">Specialità e prove</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le prove da cui <span class="amber">parte il corso</span></h1>
       <p class="note" style="max-width:640px">Sono le prove nuove del Reparto, per area PEG. Servono per scegliere la specialità giusta e capire che cosa deve portarsi a casa un ragazzo.</p></div></div>
     <div class="po-bar"><input id="po-q" type="search" placeholder="Cerca una specialità o una parola nelle prove…" value="${esc(F.q)}" autocomplete="off">
