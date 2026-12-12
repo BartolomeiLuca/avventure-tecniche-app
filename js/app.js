@@ -345,25 +345,29 @@ function viewCalendario() {
 }
 
 async function viewCruscotto() {
-  const [pr, cp] = await Promise.all([sb.from('profili').select('*'), sb.from('capi_corso').select('stato')]);
-  const profili = pr.data || []; const capi = cp.data || [];
-  const maestri = profili.filter((p) => p.ruolo === 'maestro' && p.approvato).length;
-  const fatte = S.arc.filter((c) => c.stato === 'fatto').length;
-  const tim = S.arc.reduce((s, c) => s + c.timbri, 0);
+  const sup = ruolo() === 'ambito';
+  const arc = sup ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc; /* il supervisore vede solo il suo ambito */
+  const mine = new Set(arc.map((c) => c.codice));
+  const [pr, cp, co] = await Promise.all([sb.from('profili').select('*'), sb.from('capi_corso').select('stato,corso'), sb.from('corsi').select('codice,capi_corso')]);
+  const profili = pr.data || []; const capi = (cp.data || []).filter((c) => mine.has(c.corso));
+  const capiTot = (co.data || []).filter((c) => mine.has(c.codice)).reduce((s, c) => s + (c.capi_corso || 0), 0) || arc.length * 6;
+  const maestri = profili.filter((p) => p.ruolo === 'maestro' && p.approvato && mine.has(p.corso)).length;
+  const fatte = arc.filter((c) => c.stato === 'fatto').length;
+  const tim = arc.reduce((s, c) => s + c.timbri, 0);
   const trovati = capi.filter((c) => c.stato === 'Ci sta').length;
-  const kp = [['MAESTRI ENTRATI', maestri, 24, 'var(--mint)'], ['PARTE APP CONSEGNATA', fatte, 24, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, 150, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, 192, 'var(--coral)']];
+  const kp = [['MAESTRI ENTRATI', maestri, arc.length, 'var(--mint)'], ['PARTE APP CONSEGNATA', fatte, arc.length, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, capiTot, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, arc.length * 8, 'var(--coral)']];
   const st = [['Ci sta', '#3de0b5'], ['Contattato', '#ffc233'], ['Da contattare', '#4a5599'], ['Non può', '#ff5d4a']].map(([n, c]) => [n, c, capi.filter((x) => x.stato === n).length]);
   const prox = S.ms.find((m) => /parte App/i.test(m.titolo) && daysTo(m.data) >= 0);
-  const senza = S.arc.filter((c) => !c.preso).length; const fermi = S.arc.filter((c) => c.preso && c.timbri === 0).length;
+  const senza = arc.filter((c) => !c.preso).length; const fermi = arc.filter((c) => c.preso && c.timbri === 0).length;
   const pend = profili.filter((p) => !p.approvato).length;
-  const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma il passaporto non ha timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna della parte App è fra ${daysTo(prox.data)} giorni: oggi ${fatte} schede su 24.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
+  const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma il passaporto non ha timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna della parte App è fra ${daysTo(prox.data)} giorni: oggi ${fatte} schede su ${arc.length}.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
   return `<div><div class="kicker">Torre di controllo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
   <section class="kpis">${kp.map(([n, v, t, c]) => `<div class="panel kpi"><small>${n}</small><b style="color:${c}">${v}<span style="font-size:20px;color:#7f88bf"> /${t}</span></b><div class="bar" style="height:8px"><i style="width:${v / t * 100}%;background:${c}"></i></div></div>`).join('')}</section>
-  <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza, 150 in tutto (6 per corso, 8 nei corsi con la quarta istanza) · si chiude il 30 aprile</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / 150 * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
+  <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza, ${capiTot} in tutto · si chiude il 30 aprile</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / (capiTot || 1) * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px"><h2 class="h2">Passaporti, corso per corso</h2><span class="muted" style="font-size:12px;font-weight:700">Un quadratino per timbro</span></div>
-  <div class="grid3">${ISLE.map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 8 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
+  <div class="grid3">${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 8 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
   ${spinte.length ? `<section class="panel" style="background:var(--coral);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Da guardare oggi</div><h2 class="display" style="font-size:22px;margin:8px 0 12px">Dove serve una spinta</h2><div class="list">${spinte.map(([t, x]) => `<div class="item" style="background:rgba(11,16,38,.12);justify-content:flex-start;gap:14px"><span class="pill" style="background:#0b1026;color:var(--amber)">${t}</span><b style="font-size:14px">${esc(x)}</b></div>`).join('')}</div></section>` : ''}
-  ${await BD.cruscotto(ruolo() === 'ambito' ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc)}`;
+  ${await BD.cruscotto(arc)}`;
 }
 
 async function viewPersone() {
