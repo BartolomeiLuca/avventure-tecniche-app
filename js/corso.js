@@ -101,11 +101,21 @@ export function createCorso({ sb, esc, toast }) {
   }
   const selector = (scope) => (scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === Z.code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '');
 
+  const TT = {
+    Crocevia: [['09:00', 'Viaggio di andata', '60 min'], ['10:00', 'Attività del mattino', '2 h'], ['12:00', 'Pausa pranzo', ''], ['13:30', 'Attività del pomeriggio', '4 h'], ['17:30', 'Viaggio di rientro', '60 min']],
+    std: [['09:00', 'Inizio attività del mattino', '3 h'], ['12:00', 'Pausa pranzo', ''], ['13:30', 'Attività del pomeriggio', '3 h'], ['16:30', 'Termine', '']],
+  };
+  function timetable(i) {
+    const rows = TT[i.ambito] || TT.std; const nome = i.ambito === 'Crocevia' ? 'Crocevia' : i.ambito === 'Avamposto' ? 'Avamposto' : 'Erranti';
+    return `<section class="panel"><h2 class="h2" style="margin-bottom:2px">La giornata tipo · ${nome}</h2><p class="note" style="margin:0">Orari orientativi del contesto: sono la cornice dentro cui disegni i momenti.</p>
+      <div class="tt">${rows.map(([h, t, d]) => `<b>${h}</b><span>${t}</span><small>${d}</small>`).join('')}</div></section>`;
+  }
   async function viewCorso(code, scope, can, extra) {
     await loadCorso(code);
     const tl = timeline(); const i = Z.info;
     const html = `${selector(scope)}<div><div class="kicker">Il corso vero</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${esc(i.nome)}: <span class="amber">momento per momento</span></h1></div>
     ${extra || ''}
+    ${timetable(i)}
     <section class="panel" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between"><span class="note" style="font-size:14px">Ogni giornata ripete lo stesso corso: <b>${i.istanze} istanze</b> in parallelo, <b>${i.giorni} giorni</b>, circa <b>${Math.round(i.ragazzi_per_istanza)} ragazzi</b> e <b>${Math.ceil(i.pattuglie_per_istanza)} pattuglie</b> per istanza (la media: può andare da 25 a 35 ragazzi, tieni un margine). Le quantità dei materiali si scrivono per <b>una</b> istanza: i totali li calcola l'app.</span>
     <div class="row" style="gap:18px;align-items:center"><div class="fld"><label for="dstart">Inizio giornata</label><input id="dstart" type="time" value="${dstart()}" style="max-width:120px"></div><div><div class="kicker" style="color:var(--muted)">Durata</div><b class="display" id="czdur" style="font-size:20px"></b></div></div></section>
     ${can ? '' : '<p class="note">Sola lettura: puoi guardare, non modificare.</p>'}
@@ -133,7 +143,7 @@ export function createCorso({ sb, esc, toast }) {
     const f = (k, label, ph, type = 'text') => `<div class="fld grow"><label>${label}</label><input type="${type}" data-t="capi_corso" data-id="${c.id}" data-k="${k}" value="${esc(c[k])}" placeholder="${ph || ''}"></div>`;
     const sel = (k, label, arr) => `<div class="fld"><label>${label}</label><select data-t="capi_corso" data-id="${c.id}" data-k="${k}">${arr.map((v) => `<option ${v === c[k] ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
     return `<div class="panel capo" data-capo="${c.id}" style="border-left:6px solid ${col}"><div class="row" style="gap:12px;align-items:flex-end">${f('nome', 'Nome e cognome', 'Chi è')}${f('contatto', 'Telefono o email', '', 'text')}
-    ${sel('profilo', 'Profilo', ['Tecnico', 'Educativo'])}${sel('chi_contatta', 'Lo contatta', ['Il Maestro', 'Luca', 'Patrizia'])}${sel('stato', 'Stato', STATI.map((s) => s[0]))}<button class="x" data-cz="delcapo" data-id="${c.id}" aria-label="Elimina">✕</button></div>${f('note', 'Note', 'Cosa si sono detti, cosa manca')}</div>`;
+    ${sel('profilo', 'Profilo', ['Tecnico', 'Educativo', 'Misto'])}${sel('chi_contatta', 'Lo contatta', ['Il Maestro', 'Luca', 'Patrizia'])}${sel('stato', 'Stato', STATI.map((s) => s[0]))}<button class="x" data-cz="delcapo" data-id="${c.id}" aria-label="Elimina">✕</button></div>${f('note', 'Note', 'Cosa si sono detti, cosa manca')}</div>`;
   }
   function refreshCapi() {
     const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length; const e = document.getElementById('capiok'); if (e) e.textContent = ok;

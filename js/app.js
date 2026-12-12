@@ -133,21 +133,38 @@ async function saveScheda(patch, immediate) {
 }
 
 /* ---------- pezzi di interfaccia ---------- */
+const DESC = {
+  isola: "Il campo a colpo d'occhio: 24 corsi sull'isola. Passa sopra un'isola per sapere cos'è, cliccala per aprire la scheda.",
+  numeri: 'Quanti ragazzi arrivano, in quante pattuglie e per quante ore. Servono per progettare il corso su misura.',
+  equipaggio: "Chi c'è a bordo: Responsabili e Maestri, con foto, biglietto e contatti. Qui ti presenti agli altri.",
+  ambiti: 'I tre contesti del campo, come funziona la giornata in ciascuno e chi li segue.',
+  vademecum: 'Le regole del gioco: cosa deve garantire ogni corso, spiegato in due minuti.',
+  spunti: 'Idee e provocazioni per progettare il corso. Prendi quello che ti serve.',
+  po: 'Le specialità della Progressione Personale e le prove che i corsi possono agganciare.',
+  scheda: "La vetrina del tuo corso nell'App: quello che i ragazzi leggeranno quando sceglieranno. Scrivi a sinistra, la carta si costruisce a destra.",
+  corso: 'Il corso vero, momento per momento: la giornata, i materiali, le quantità. È qui che progetti.',
+  capi: 'La squadra dei Capi Corso: chi hai in mente, a che punto sei, con che competenze.',
+  budget: 'Quanto puoi spendere per il tuo corso e come stai andando. Annota ogni acquisto, previsto o già pagato.',
+  calendario: 'Le scadenze e le tappe del cammino fino al campo.',
+  riunioni: 'Gli incontri online: cosa si fa in ciascuno e quando.',
+  rubrica: 'Telefoni ed email di tutti, a portata di mano.',
+  cruscotto: "Come va l'arcipelago: schede, corsi presi, dove serve una mano.",
+  persone: 'Chi ha un ruolo nell’app, e chi aspetta di essere ammesso.',
+};
 function header(route) {
   const p = S.profilo;
   const maestro = p.ruolo === 'maestro';
   const groups = [
-    ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Il passaporto', 'I tuoi 8 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', 'I passeggeri', "Chi c'è a bordo"]]],
-    ['rotta', 'La rotta', [['vademecum', 'Il vademecum', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
-    ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'Il progetto del corso'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese']]],
+    ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Il passaporto', 'I tuoi 8 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
+    ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il vademecum', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
+    ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'La vetrina del tuo corso nell\'App'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese']]],
     ['tappe', 'Le tappe', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
-    ...(isGdl() ? [['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], ...(isAdmin() ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]] : [])
+    ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
   const links = groups;
   let chip;
   if (maestro) {
-    const n = timbriOf(S.scheda?.dati) || S.arc.find((x) => x.codice === p.corso)?.timbri || 0;
-    chip = `<div class="av">${esc(p.corso)}</div><div><div class="lv">LV ${levelOf(n) + 1} · ${LEVELS[levelOf(n)].toUpperCase()}</div><div class="bar"><i style="width:${n / 8 * 100}%"></i></div><button data-act="logout">Esci</button></div>`;
+    chip = `<div class="av">${esc(p.corso)}</div><div><div class="lv">MAESTRO ${esc(p.corso)}</div><button data-act="logout">Esci</button></div>`;
   } else {
     const ini = ((p.nome || '?')[0] + ((p.cognome || '?')[0])).toUpperCase();
     chip = `<div class="av" style="background:var(--amber)">${esc(ini)}</div><div><div class="lv">${esc(RUOLO_BREVE(p))}</div><button data-act="logout">Esci</button></div>`;
@@ -177,7 +194,7 @@ function pinsHtml() {
     let st = c.stato === 'fatto' ? `background:${i.col};color:#0b1026;border:0;box-shadow:0 0 18px ${i.col}99`
       : c.stato === 'corso' ? `background:#0b1a3a;color:${i.col};border:3px solid ${i.col}`
         : `background:${i.col}24;color:${i.col};border:2px dashed ${i.col}`;
-    return `<button class="pin${code === mine ? ' me' : ''}${code === S.sel ? ' sel' : ''}" data-act="pin" data-code="${code}" style="left:${(i.cx + o[0]) / 8}%;top:${(i.cy + o[1]) / 5.2}%;${st}" aria-label="${esc(code + ' ' + c.nome + ' · ' + STATO[c.stato])}">${n + 1}</button>`;
+    return `<button class="pin${code === mine ? ' me' : ''}${code === S.sel ? ' sel' : ''}" data-act="pin" data-code="${code}" data-tip="${esc(code + ' · ' + c.nome + ' · ' + (AMB[c.ambito]?.ctx || ''))}" style="left:${(i.cx + o[0]) / 8}%;top:${(i.cy + o[1]) / 5.2}%;${st}" aria-label="${esc(code + ' ' + c.nome + ' · ' + STATO[c.stato])}">${n + 1}</button>`;
   }).join('')).join('');
 }
 
@@ -259,16 +276,16 @@ function viewIsola(part) {
   const fatte = S.arc.filter((c) => c.stato === 'fatto').length;
   const c0 = mine ? S.arc.find((x) => x.codice === mine) : null;
   const hero2 = mine
-    ? `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${n}<span style="font-size:24px;color:var(--muted)">/8</span></b><span>timbri sul passaporto</span><small class="muted">${n < 6 ? 'a 6 sei al largo' : 'sei a un passo dal traguardo'}</small></div>`
+    ? `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${n}<span style="font-size:24px;color:var(--muted)">/8</span></b><span>timbri sul passaporto</span><small class="muted">${n >= 8 ? 'scheda completa' : 'ne mancano ' + (8 - n)}</small></div>`
     : `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${fatte}<span style="font-size:24px;color:var(--muted)">/24</span></b><span>schede consegnate</span><small class="muted">${S.arc.filter((c) => c.preso).length} corsi già presi</small></div>`;
   const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Il passaporto di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 8 · livello ${LEVELS[levelOf(n)]}${n < 8 ? ' · tocca un timbro manuale per segnarlo' : ''}</span></div>
     <div class="stamps">${STAMPS.map(([k, t, sub, man], i) => { const on = !!d.timbri?.[k]; const stl = on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; return `<button class="stamp" ${man ? `data-act="stamp" data-k="${k}"` : 'disabled style="cursor:default"'} aria-pressed="${on}"><i style="${stl};transform:rotate(${on ? (i % 2 ? 6 : -8) : 0}deg)">${on ? '✓' : i + 1}</i><b>${t}</b><small>${on ? 'timbrato' : sub}</small></button>`; }).join('')}</div></section>` : '';
   const todo = [['Scrivi «Cosa si fa» in due frasi', 30, len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 20, len(d.output) >= 30], ['Scegli la prova di PO', 20, len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 30, len(d.cornice) >= 40], ['Scegli le etichette', 10, (d.etichette || []).length > 0]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
-  const quests = mine ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Missioni di oggi</div><div class="quests">${open.length ? open.map((t) => `<div><span class="box"></span><span>${t[0]}</span><span class="xp">+${t[1]} XP</span></div>`).join('') : '<div><span class="box" style="background:#0b1026;color:var(--amber)">✓</span><span>Tutte le missioni della scheda sono compiute</span></div>'}</div></div>` : '';
+  const quests = mine ? `<section class="panel" style="padding:14px 18px"><div class="kicker" style="color:var(--muted)">Prossimi passi</div><ul class="note" style="margin:8px 0 0;padding-left:18px;font-size:14px">${open.length ? open.map((t) => `<li>${t[0]}</li>`).join('') : '<li>La scheda è completa.</li>'}</ul></section>` : '';
   if (part === 'passaporto') {
     return mine ? `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine} · ${esc(c0?.nome || '')}</span>
-      <h1 class="display h1">Il tuo<br><span class="amber">passaporto</span></h1><span class="note" style="font-size:16px;max-width:560px">Ha 8 timbri. Ognuno è un pezzo della scheda del tuo corso: quando lo completi si accende. A 6 sei al largo, a 8 hai finito.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${quests}${stampsHtml}`
+      <h1 class="display h1">Il tuo<br><span class="amber">passaporto</span></h1><span class="note" style="font-size:16px;max-width:560px">Ha 8 timbri. Ognuno è un pezzo della scheda del tuo corso: quando lo completi si accende.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${stampsHtml}${quests}`
       : '<section class="panel"><p class="note" style="margin:0">Il passaporto ce l\'ha ogni Maestro, uno per corso. Tu i corsi li guardi dalla mappa.</p></section>';
   }
   const ri = S.ri.find((r) => r.entro && daysTo(r.entro) >= 0);
@@ -277,11 +294,11 @@ function viewIsola(part) {
     <div class="attivita">${ri.riunione_attivita.filter((a) => a.tipo && a.tipo !== 'odg').map((a) => `<div><small>${a.tipo.toUpperCase()} · ${a.durata_min || 10}'</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:12px">${esc(a.testo)}</span></div>`).join('')}</div></div></section>` : '';
   return `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine ? `${p.ambito || c0?.ambito} · ${mine} ${esc(c0?.nome || '')}` : 'Il mare visto dalla torre'}</span>
     <h1 class="display h1">L'isola delle<br><span class="amber">tecniche</span></h1><span class="note" style="font-size:16px;max-width:520px">Ventiquattro approdi, un solo mare.</span></div>
-    <div class="row" style="gap:14px">${prox ? `<div class="stat" style="background:var(--coral);color:#0b1026"><b>${daysTo(prox.data)}</b><span>giorni alla prossima consegna</span><small>${fmt(prox.data)} · ${esc(prox.titolo)}</small></div>` : ''}${hero2}</div></section>
-  <section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section>
+    <div class="row" style="gap:14px">${hero2}</div></section>
   <section class="row" style="align-items:stretch"><div class="panel grow" style="flex:3 1 620px;padding:16px;background:#0f1733;display:flex;flex-direction:column;gap:10px"><div class="mapbox">${mapSvg()}<span class="maptag" style="left:3%;top:10%">LA PARTENZA</span><span class="maptag" style="right:3%;top:49%">IL RITORNO</span>${ISLE.map((i) => `<span class="zone" style="left:${i.zx}%;top:${i.zy}%;color:${i.col}">${i.nome}</span>`).join('')}${pinsHtml()}</div>
     <div class="legend"><span><i style="background:#eef0ff"></i>consegnata</span><span><i style="border:3px solid #eef0ff"></i>in progettazione</span><span><i style="border:2px dashed #7f88bf"></i>non iniziata</span></div></div>
-    <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}</aside></section>`;
+    <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}</aside></section>
+  <div class="kicker" style="color:var(--muted)">Punto carta · le prossime tappe</div><section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section>`;
 }
 
 const poListOf = (d) => (Array.isArray(d?.po_list) ? d.po_list : len(d?.prova) ? [{ spec: d.po_spec || '', n: d.po_n || 4, testo: d.prova, nota: d.prova_note || '' }] : []);
@@ -306,6 +323,7 @@ function poField(c, d) {
   } else adder = `<button type="button" class="pillbtn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)" data-act="poopen">${list.length ? '+ Aggiungi un’altra prova (altra specialità o altra prova della stessa)' : '+ Scegli la prova di PO'}</button>`;
   return `<div class="fld"><label>4 · Prove di PO <small>· una principale, poi quante secondarie vuoi: anche di altre specialità, anche di un’altra area. Al rientro il Capo Reparto riconosce le prove svolte.</small> ${SP.mini('po')}</label>${cards}${adder}</div>`;
 }
+const specNome = (c) => (c.specialita && c.specialita.length ? c.specialita.join(' · ') : c.nome);
 function viewScheda() {
   const gdl = isGdl();
   const scope = S.arc.filter((c) => (ruolo() === 'ambito' ? c.ambito === S.profilo.ambito : true));
@@ -319,6 +337,7 @@ function viewScheda() {
   <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento scheda</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
   ${SP.bar(['protagonismo', 'brave', 'ruoli', 'output', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i 6 requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
+  <div class="fld"><label>Specialità <small>· fissa, la decide il catalogo</small></label><div class="speclock">${esc(specNome(c))}</div></div>
   <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}"></div>
   <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· due frasi, dette a un ragazzo di 13 anni</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span></div>
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea></div>
@@ -328,7 +347,7 @@ function viewScheda() {
   <div class="fld"><label for="f-cornice">7 · Aggancio alla cornice <small>· «Quale gesto di coraggio rende possibile il tuo corso?»</small></label><textarea id="f-cornice" rows="2" data-f="cornice" placeholder="Es. Crocevia: incontrare chi non conosci. Scrivi dove e come lo vedrete nella giornata.">${esc(d.cornice)}</textarea></div>
   <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="timbra" id="timbra">Timbra la scheda</button><span class="save" id="save">${d.timbri?.scheda ? 'Scheda già timbrata' : 'Salvata in automatico'}</span></div></div></div>
   <aside class="grow" style="flex:1 1 400px;max-width:520px;display:flex;flex-direction:column;gap:14px"><div><div class="kicker amber" style="color:var(--amber)">Il simulatore</div><span class="note">Così i ragazzi vedranno il tuo corso nell'app delle iscrizioni. Scrivi a sinistra: la carta cambia qui.</span></div>
-  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
+  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
   <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, riscrivi «Cosa si fa».</div></div></aside></section>`;
 }
 function refreshScheda() {
@@ -431,7 +450,7 @@ async function render() {
       const want = myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
       if (want && S.schedaCorso !== want) await loadScheda(want);
       await PO.load();
-      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Scrivi la scheda.<br><span class="amber">Guarda la carta.</span></h1></div>${viewScheda()}</div>`;
+      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">La vetrina <span class="amber">del tuo corso</span></h1></div>${viewScheda()}</div>`;
       refreshScheda();
       if (!canWrite(S.schedaCorso)) lockMain(main);
     }
@@ -447,7 +466,7 @@ async function render() {
           if (!canWrite(code)) lockMain(main);
         } else {
           if (route === 'corso') await NUM.load();
-          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), NUM.corsoPanel(code) + SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code))}</div>`;
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code))}</div>`;
           if (route === 'corso') NUM.animate(main);
           CZ.afterRender(route);
           if (!canWrite(code)) lockMain(main);
@@ -463,7 +482,9 @@ async function render() {
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
     else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
     else if (route === 'persone' && isAdmin()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewPersone()}</div>`;
+    else if (route === 'rubrica') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.rubrica()}</div>`; }
     else main.innerHTML = viewSoon(route);
+    if (DESC[route] && route !== 'isola') { const h1 = main.querySelector('h1'); if (h1 && !main.querySelector('.pdesc')) h1.insertAdjacentHTML('afterend', `<p class="pdesc">${esc(DESC[route])}</p>`); }
   } catch (e) { main.innerHTML = `<p class="err">Qualcosa non va: ${esc(errMsg(e))}</p>`; }
 }
 
@@ -562,7 +583,12 @@ document.addEventListener('click', async (e) => {
   if (a === 'authtab') { S.auth = b.dataset.m; await render(); }
   if (a === 'obmode') { S.ob.mode = b.dataset.m; keepOb(); await render(); }
   if (a === 'pickcorso') { S.ob.pick = b.dataset.code; keepOb(); await render(); }
-  if (a === 'pin') { S.sel = b.dataset.code; await render(); }
+  if (a === 'pin') {
+    const code = b.dataset.code; S.sel = code; const c = S.arc.find((x) => x.codice === code);
+    const vai = ruolo() === 'maestro' ? code === myCourse() : ruolo() === 'ambito' ? c?.ambito === S.profilo.ambito : true;
+    if (vai) { await loadScheda(code); S.czCode = code; location.hash = '#/scheda'; return; }
+    await render();
+  }
   if (a === 'stamp') {
     const k = b.dataset.k; const t = { ...(S.scheda.dati.timbri || {}) }; t[k] = !t[k];
     await saveScheda({ timbri: t }, true);

@@ -59,13 +59,21 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
     const ord = (rows) => rows.sort((a, b) => arc.findIndex((c) => c.codice === a.corso) - arc.findIndex((c) => c.codice === b.corso));
     const sezioni = ['Erranti', 'Avamposto', 'Crocevia'].map((n) => { const a = amb(n); const rows = ord(per(n)); const liberi = arc.filter((c) => c.ambito === n && !rows.some((r) => r.corso === c.codice));
       return `<section class="eqsec"><h2 class="kicker" style="color:${a.col};border-bottom:2px solid ${a.col};padding-bottom:6px">${n.toUpperCase()}</h2><div class="eqgrid">${rows.map(card).join('')}</div>${liberi.length ? `<p class="note" style="margin:10px 0 0">Corsi ancora senza Maestro: ${liberi.map((c) => `<b>${esc(c.codice)}</b> ${esc(c.nome)}`).join(' · ')}</p>` : ''}</section>`; }).join('');
-    const coord = E.rows.filter((r) => r.ruolo !== 'maestro');
-    return `<div><div class="kicker">L'equipaggio</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Chi c'è <span class="amber">sull'isola</span></h1></div>
-      ${miaHtml()}${gemelliHtml()}
-      <div class="fld" style="max-width:360px"><label for="eq-q">Cerca</label><input id="eq-q" type="search" placeholder="Nome, sezione o corso" autocomplete="off"></div>
-      ${sezioni}
+    const ordR = { settore: 0, admin: 1, ambito: 2 }; const ordA = { Erranti: 0, Avamposto: 1, Crocevia: 2 };
+    const coord = E.rows.filter((r) => r.ruolo !== 'maestro').sort((a, b) => (ordR[a.ruolo] ?? 9) - (ordR[b.ruolo] ?? 9) || (ordA[a.ambito] ?? 9) - (ordA[b.ambito] ?? 9));
+    return `<div><div class="kicker">Chi c'è a bordo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">L'<span class="amber">equipaggio</span></h1></div>
+      ${miaHtml()}
       ${coord.length ? `<section class="eqsec"><h2 class="kicker" style="color:var(--muted);border-bottom:2px solid var(--line2);padding-bottom:6px">RESPONSABILI</h2><div class="eqgrid">${coord.map(card).join('')}</div></section>` : ''}
+      <div class="fld" style="max-width:360px"><label for="eq-q">Cerca</label><input id="eq-q" type="search" placeholder="Nome, sezione o corso" autocomplete="off"></div>
+      ${sezioni}${gemelliHtml()}
       <p class="note">Qui compaiono solo le persone approvate. Foto e biglietto li vedono solo gli iscritti all'app.</p>`;
+  }
+
+  function rubrica() {
+    const ruoli = { admin: 'Responsabile AT', ambito: 'Responsabile di Contesto', settore: 'Responsabile Settore' };
+    const ord = [...E.rows].sort((a, b) => (a.ruolo === 'maestro') - (b.ruolo === 'maestro') || nomeC(a).localeCompare(nomeC(b), 'it'));
+    const rows = ord.map((r) => `<div><b>${esc(nomeC(r))}</b><span class="note" style="font-size:13px;margin:0">${r.ruolo === 'maestro' ? esc((r.corso || '') + ' ' + (arc.find((c) => c.codice === r.corso)?.nome || '')) : esc(ruoli[r.ruolo] || '') + (r.ruolo === 'ambito' ? ' · ' + esc(r.ambito || '') : '')}</span><span style="font-size:14px">${contatti(r) || '<span class="note" style="margin:0">Nessun contatto indicato</span>'}</span></div>`).join('');
+    return `<div><div class="kicker">La plancia</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">La <span class="amber">rubrica</span></h1></div><div class="eqrub">${rows}</div><p class="note">Contatti visibili solo a chi ha fatto l'accesso all'app.</p>`;
   }
 
   async function save(patch) {
@@ -110,5 +118,5 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
       }
     });
   }
-  return { load, view, bind };
+  return { load, view, rubrica, bind };
 }

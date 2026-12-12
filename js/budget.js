@@ -45,7 +45,7 @@ export function createBudget({ sb, esc, toast }) {
     const b = B.bud; const t = b?.tetto;
     const nRag = B.z ? Math.round(Number(B.z.ragazzi_per_istanza) * B.z.istanze_base * B.z.giorni) : 0;
     const figs = t != null
-      ? `<div class="bdhead"><div><small>A RAGAZZO</small><b>${fmtE(b.per_ragazzo)}</b>${nRag ? `<em>su ${nRag} ragazzi in 6 giorni</em>` : ''}</div><div><small>PER ISTANZA</small><b>${fmtE(b.per_istanza)}</b>${B.z ? `<em>su ${B.z.istanze} istanze, tutti i giorni</em>` : ''}</div><div><small>TOTALE DEL CORSO</small><b class="amber">${fmtE(t)}</b><em>il tetto massimo</em></div></div>
+      ? `<div class="bdhead"><div><small>A RAGAZZO</small><b>${fmtE(b.per_ragazzo)}</b>${b.classe ? `<em>classe ${esc(b.classe)} · ${nRag ? `su ${nRag} presenze` : ''}</em>` : (nRag ? `<em>su ${nRag} ragazzi in 6 giorni</em>` : '')}</div><div><small>PER ISTANZA</small><b>${fmtE(b.per_istanza)}</b>${B.z ? `<em>su ${B.z.istanze} istanze, tutti i giorni</em>` : ''}</div><div><small>TOTALE DEL CORSO</small><b class="amber">${fmtE(t)}</b><em>il tetto massimo</em></div></div>
          <p class="note" style="margin:8px 0 0">È il <b>tetto massimo di spesa</b> del corso e vale per <b>tutte le istanze e tutti i giorni</b>, non per una giornata.</p>`
       : `<p class="note" style="font-size:15px;margin:0">Per questo corso non c'è un budget assegnato.</p>`;
     return `${selector}<div><div class="kicker">Il tetto</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Il budget di ${esc(nome)}: <span class="amber">quanto puoi spendere</span></h1></div>

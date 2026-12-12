@@ -360,3 +360,17 @@ dialog.spdlg::backdrop{background:rgba(5,8,25,.72)}
 .spfoot a{font-size:13px;font-weight:800}
 @media print{dialog.spdlg{display:none}}
 .spin .spbody{padding:0}
+
+.scad>div.first{background:var(--panel);border-color:var(--amber)}
+.pdesc{margin:10px 0 0;max-width:680px;font-size:16px;color:var(--muted);font-weight:600;line-height:1.5}
+.pin{z-index:2}.pin:hover,.pin:focus-visible{z-index:5}
+.pin[data-tip]:hover::after,.pin[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;background:#eef0ff;color:#0b1026;font-size:12px;font-weight:800;padding:6px 10px;border-radius:10px;pointer-events:none;box-shadow:0 6px 18px #0008}
+.speclock{padding:12px 14px;border-radius:14px;background:var(--panel);border:1px dashed var(--line2);font-weight:800}
+.card .cspec{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.card .body h2{font-size:21px}
+.tt{display:grid;grid-template-columns:auto 1fr auto;gap:6px 16px;align-items:baseline;margin-top:10px}
+.tt b{font-family:var(--display);font-size:16px}
+.tt small{color:var(--muted);font-weight:700}
+.eqrub{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.eqrub>div{padding:12px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.stat b{white-space:nowrap}
