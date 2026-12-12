@@ -87,6 +87,14 @@ async function loadScheda(code) {
   S.schedaCorso = code;
 }
 const myCourse = () => (ruolo() === 'maestro' ? S.profilo.corso : null);
+/* scrive solo il Maestro del corso; admin e supervisori guardano (stessa regola nel database) */
+const canWrite = (code) => ruolo() === 'maestro' && !!code && S.profilo.corso === code;
+function lockMain(main) {
+  main.querySelectorAll('input,textarea').forEach((e) => { e.readOnly = true; });
+  main.querySelectorAll('select').forEach((e) => { if (e.id !== 'cs' && e.id !== 'czsel') e.disabled = true; });
+  main.querySelectorAll('button').forEach((b) => { if (!b.matches('[data-spk],[data-spk-close]')) b.disabled = true; });
+  if (!main.querySelector('.rolock') && !/Sola lettura/.test(main.textContent)) main.insertAdjacentHTML('afterbegin', '<p class="note rolock" style="margin:0 0 14px"><b>Sola lettura.</b> Puoi guardare, non modificare: lo scrive il Maestro del corso.</p>');
+}
 
 /* ---------- logica della scheda ---------- */
 const len = (x) => (x || '').trim().length;
@@ -104,6 +112,7 @@ function crit(d) {
 }
 const timbriOf = (d) => Object.values(d?.timbri || {}).filter((v) => v === true).length;
 async function saveScheda(patch, immediate) {
+  if (!canWrite(S.schedaCorso)) return;
   const d = { ...(S.scheda.dati || {}), ...patch };
   S.scheda.dati = d;
   const hint = $('#save');
@@ -326,7 +335,7 @@ function refreshScheda() {
   set('v-output', len(d.output) ? d.output : 'Da scrivere.');
   set('v-cornice', len(d.cornice) ? d.cornice : 'Dove, oggi, la nostra pattuglia è stata coraggiosa insieme?');
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
-  const tb = $('#timbra'); if (tb) { tb.disabled = done < 7 || !!d.timbri?.scheda; tb.textContent = d.timbri?.scheda ? 'Scheda timbrata ✓' : 'Timbra la scheda'; }
+  const tb = $('#timbra'); if (tb) { tb.disabled = !canWrite(S.schedaCorso) || done < 7 || !!d.timbri?.scheda; tb.textContent = d.timbri?.scheda ? 'Scheda timbrata ✓' : 'Timbra la scheda'; }
   document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('#etichette .pillbtn').forEach((b) => { const on = (d.etichette || []).includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
@@ -412,6 +421,7 @@ async function render() {
       await PO.load();
       main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Scrivi la scheda.<br><span class="amber">Guarda la carta.</span></h1></div>${viewScheda()}</div>`;
       refreshScheda();
+      if (!canWrite(S.schedaCorso)) lockMain(main);
     }
     else if (route === 'corso' || route === 'capi' || route === 'budget') {
       const scope = ruolo() === 'maestro' ? S.arc.filter((c) => c.codice === S.profilo.corso) : ruolo() === 'ambito' ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc;
@@ -422,11 +432,13 @@ async function render() {
         if (route === 'budget') {
           const sel = scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '';
           main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await BD.view(code, scope, sel, scope.find((c) => c.codice === code).nome)}</div>`;
+          if (!canWrite(code)) lockMain(main);
         } else {
           if (route === 'corso') await NUM.load();
-          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, true, NUM.corsoPanel(code) + SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, true)}</div>`;
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), NUM.corsoPanel(code) + SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code))}</div>`;
           if (route === 'corso') NUM.animate(main);
           CZ.afterRender(route);
+          if (!canWrite(code)) lockMain(main);
         }
       }
     }
