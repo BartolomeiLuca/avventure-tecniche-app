@@ -41,10 +41,9 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
 
   function miaHtml() {
     const m = E.mine; const row = E.rows.find((r) => r.user_id === m.user_id) || { nome: me().nome, cognome: me().cognome, foto_path: m.foto_path };
-    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">Il tuo biglietto</h2><span class="note">Lo leggono gli altri Maestri e tutti i Responsabili.</span></div></div>
+    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">Il tuo biglietto</h2></div></div>
       <div class="row" style="gap:10px"><button class="btn alt sm" type="button" data-eqact="foto">${m.foto_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>${m.foto_path ? '<button class="btn alt sm" type="button" data-eqact="togli">Togli</button>' : ''}<input type="file" id="eq-file" accept="image/*" hidden></div></div>
       ${CAMPI.map(([k, t, h]) => `<div class="fld"><label for="eq-${k}">${t}</label><textarea id="eq-${k}" rows="2" maxlength="400" data-eqf="${k}" placeholder="${esc(h)}">${esc(m[k] || '')}</textarea></div>`).join('')}
-      <p class="note" style="margin:0">Telefono ed email che hai dato all'iscrizione compaiono sul tuo biglietto: li vedono gli altri Maestri e tutti i Responsabili, solo dopo l'accesso all'app.</p>
       <span class="save" id="eqsave" aria-live="polite">Salvato in automatico</span></section>`;
   }
 
@@ -68,14 +67,14 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
       ${coord.length ? `<section class="eqsec"><h2 class="kicker" style="color:var(--muted);border-bottom:2px solid var(--line2);padding-bottom:6px">RESPONSABILI</h2><div class="eqgrid">${coord.map(card).join('')}</div></section>` : ''}
       <div class="fld" style="max-width:360px"><label for="eq-q">Cerca</label><input id="eq-q" type="search" placeholder="Nome, sezione o corso" autocomplete="off"></div>
       ${sezioni}${gemelliHtml()}
-      <p class="note">Qui compaiono solo le persone approvate. Foto e biglietto li vedono solo gli iscritti all'app.</p>`;
+      <p class="note">Qui compaiono solo le persone approvate.</p>`;
   }
 
   function rubrica() {
     const ruoli = { admin: 'Responsabile AT', ambito: 'Responsabile di Contesto', settore: 'Responsabile Settore' };
     const ord = [...E.rows].sort((a, b) => (a.ruolo === 'maestro') - (b.ruolo === 'maestro') || nomeC(a).localeCompare(nomeC(b), 'it'));
     const rows = ord.map((r) => `<div><b>${esc(nomeC(r))}</b><span class="note" style="font-size:13px;margin:0">${r.ruolo === 'maestro' ? esc((r.corso || '') + ' ' + (arc.find((c) => c.codice === r.corso)?.nome || '')) : esc(ruoli[r.ruolo] || '') + (r.ruolo === 'ambito' ? ' · ' + esc(r.ambito || '') : '')}</span><span style="font-size:14px">${contatti(r) || '<span class="note" style="margin:0">Nessun contatto indicato</span>'}</span></div>`).join('');
-    return `<div><div class="kicker">La plancia</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">La <span class="amber">rubrica</span></h1></div><div class="eqrub">${rows}</div><p class="note">Contatti visibili solo a chi ha fatto l'accesso all'app.</p>`;
+    return `<div><div class="kicker">La plancia</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">La <span class="amber">rubrica</span></h1></div><div class="eqrub">${rows}</div>`;
   }
 
   async function save(patch) {

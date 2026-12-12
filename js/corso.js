@@ -135,8 +135,7 @@ export function createCorso({ sb, esc, toast }) {
     <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ci stanno <span id="capiok">${ok}</span> su ${Z.capiTot}</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza · un profilo tecnico e uno educativo · si chiude il 30 aprile</span></div>
     <div class="seg" id="capiseg" style="margin-top:14px"></div>${admin ? `<div class="fld" style="max-width:260px;margin-top:14px"><label for="istsel">Istanze del corso <small>· solo Responsabili AT</small></label><select id="istsel">${[3, 4].map((n) => `<option value="${n}" ${n === b.data?.istanze ? 'selected' : ''}>${n} istanze · ${n * 2} Capi Corso</option>`).join('')}</select></div>` : ''}</section>
     <div class="list" id="capilist" style="gap:12px">${Z.capi.map(capoHtml).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun nome ancora. Aggiungi chi hai in mente anche solo come ipotesi: lo stato dice a che punto sei.</span></div>'}</div>
-    <div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addcapo">+ Aggiungi un Capo Corso</button><span class="save czsave"></span></div>
-    <p class="note">Nomi e contatti li vedono solo il Maestro del corso, il Responsabile di Contesto, i Responsabili AT e il Responsabile di Settore.</p>`;
+    <div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addcapo">+ Aggiungi un Capo Corso</button><span class="save czsave"></span></div>`;
   }
   function capoHtml(c) {
     const col = STATI.find((s) => s[0] === c.stato)?.[1] || '#4a5599';
