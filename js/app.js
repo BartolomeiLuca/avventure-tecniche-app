@@ -431,7 +431,6 @@ async function viewPersone() {
 }
 
 const SOON = {
-  archivio: ['Archivio', 'Verbali delle riunioni e tutti i documenti prodotti, in un posto solo.'],
 };
 function viewSoon(k) {
   const [t, x] = SOON[k] || ['In arrivo', ''];
