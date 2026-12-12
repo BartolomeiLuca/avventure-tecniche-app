@@ -41,10 +41,10 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
 
   function miaHtml() {
     const m = E.mine; const row = E.rows.find((r) => r.user_id === m.user_id) || { nome: me().nome, cognome: me().cognome, foto_path: m.foto_path };
-    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">Il tuo biglietto</h2><span class="note">Lo leggono gli altri Maestri e il coordinamento.</span></div></div>
+    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">Il tuo biglietto</h2><span class="note">Lo leggono gli altri Maestri e tutti i Responsabili.</span></div></div>
       <div class="row" style="gap:10px"><button class="btn alt sm" type="button" data-eqact="foto">${m.foto_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>${m.foto_path ? '<button class="btn alt sm" type="button" data-eqact="togli">Togli</button>' : ''}<input type="file" id="eq-file" accept="image/*" hidden></div></div>
       ${CAMPI.map(([k, t, h]) => `<div class="fld"><label for="eq-${k}">${t}</label><textarea id="eq-${k}" rows="2" maxlength="400" data-eqf="${k}" placeholder="${esc(h)}">${esc(m[k] || '')}</textarea></div>`).join('')}
-      <p class="note" style="margin:0">Telefono ed email che hai dato all'iscrizione compaiono sul tuo biglietto: li vedono gli altri Maestri e il coordinamento, solo dopo l'accesso all'app.</p>
+      <p class="note" style="margin:0">Telefono ed email che hai dato all'iscrizione compaiono sul tuo biglietto: li vedono gli altri Maestri e tutti i Responsabili, solo dopo l'accesso all'app.</p>
       <span class="save" id="eqsave" aria-live="polite">Salvato in automatico</span></section>`;
   }
 

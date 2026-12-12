@@ -52,7 +52,7 @@ export function createBudget({ sb, esc, toast }) {
     <section class="panel"><h2 class="h2" style="margin-bottom:12px">Quanto hai a disposizione</h2>${figs}</section>
     <section class="panel bdcols"><div><h3 class="h3">Incluso</h3>${li(b?.incluso || [])}</div><div><h3 class="h3">Escluso</h3>${li(b?.escluso || [])}</div></section>
     <section class="panel" id="bdspese"><h2 class="h2" style="margin-bottom:12px">Come sta andando</h2><div id="bdbody">${speseHtml()}</div></section>
-    <p class="note">Questo budget lo vedono il Maestro del corso, il Responsabile di Contesto e i Responsabili AT.</p>`;
+    <p class="note">Questo budget lo vedono il Maestro del corso, il Responsabile di Contesto, i Responsabili AT e il Responsabile di Settore.</p>`;
   }
 
   async function cruscotto(corsi) {
