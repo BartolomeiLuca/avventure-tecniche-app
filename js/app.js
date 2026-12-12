@@ -30,13 +30,13 @@ const ISLE = [
 ];
 const AMB = Object.fromEntries(ISLE.map((i) => [i.k, i]));
 const STAMPS = [
-  ['patto', 'Patto', 'Riunione 1', true], ['squadra', 'Squadra', 'Capi Corso', true], ['idea', 'Idea', 'Riunione 2', true],
+  ['squadra', 'Squadra', 'Capi Corso', true],
   ['scheda', 'Scheda', 'Parte App', false], ['po', 'PO', 'Prova scelta', false], ['giornata', 'Giornata', 'Momenti', true],
   ['materiali', 'Materiali', 'Quantità', true], ['pianob', 'Piano B', 'Sicurezza', true],
 ];
 const LABELS = ['acqua', 'fuoco', 'costruire', 'cura', 'racconto', 'natura', 'squadra', 'fatica', 'impegno per gli altri', 'scoperta'];
 const LEVELS = ['Al molo', 'In rotta', 'In compagnia', 'Al largo', 'Approdati'];
-const levelOf = (n) => (n >= 8 ? 4 : Math.floor(n / 2) > 3 ? 3 : Math.floor(n / 2));
+const levelOf = (n) => (n >= 6 ? 4 : Math.min(3, Math.floor(n / 2)));
 const STATO = { fatto: 'Scheda consegnata', corso: 'In progettazione', vuoto: 'Non ancora iniziata' };
 
 
@@ -165,7 +165,7 @@ function header(route) {
   const p = S.profilo;
   const maestro = p.ruolo === 'maestro';
   const groups = [
-    ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Il passaporto', 'I tuoi 8 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
+    ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Il passaporto', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il vademecum', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
     ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'La vetrina del tuo corso nell\'App'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese']]],
     ['tappe', 'Le tappe', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
@@ -213,13 +213,13 @@ function detailPanel() {
   if (!c) return '';
   const a = AMB[c.ambito];
   const note = c.codice === myCourse() ? "È il tuo corso. Il prossimo passo è completare la scheda della parte App."
-    : c.stato === 'fatto' ? 'Scheda consegnata. Quando sarà pubblicata potrai leggerla come esempio.'
-      : c.stato === 'corso' ? 'Il Maestro ci sta lavorando. Le schede degli altri si leggono a lavoro concluso.'
+    : c.stato === 'fatto' ? 'Scheda consegnata: clicca l\'isola per leggerla come esempio.'
+      : c.stato === 'corso' ? 'Il Maestro ci sta lavorando. Clicca l\'isola per leggerla.'
         : c.preso ? 'Il Maestro è entrato, ma non ha ancora iniziato a scrivere.' : 'Nessun Maestro ha ancora preso questo corso.';
   return `<div class="panel" style="display:flex;flex-direction:column;gap:14px"><div class="kicker" style="color:var(--muted)">Approdo selezionato</div>
   <div style="display:flex;align-items:center;gap:14px"><span class="display" style="width:68px;height:68px;border-radius:20px;background:${a.col};color:#0b1026;display:flex;align-items:center;justify-content:center;font-size:20px">${c.codice}</span>
   <div style="display:flex;flex-direction:column;gap:3px"><span class="display" style="font-size:19px;line-height:1.15">${esc(c.nome)}</span><span class="muted" style="font-size:12px;font-weight:700">${c.ambito}</span><span style="font-size:13px;font-weight:700;color:${a.col}">${STATO[c.stato]}</span></div></div>
-  <div class="bar" style="height:10px"><i style="width:${c.timbri / 8 * 100}%;background:${a.col}"></i></div><span class="note">${c.timbri} timbri su 8. ${note}</span></div>`;
+  <div class="bar" style="height:10px"><i style="width:${c.timbri / 6 * 100}%;background:${a.col}"></i></div><span class="note">${c.timbri} timbri su 6. ${note}</span></div>`;
 }
 
 /* ---------- viste ---------- */
@@ -286,16 +286,16 @@ function viewIsola(part) {
   const fatte = S.arc.filter((c) => c.stato === 'fatto').length;
   const c0 = mine ? S.arc.find((x) => x.codice === mine) : null;
   const hero2 = mine
-    ? `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${n}<span style="font-size:24px;color:var(--muted)">/8</span></b><span>timbri sul passaporto</span><small class="muted">${n >= 8 ? 'scheda completa' : 'ne mancano ' + (8 - n)}</small></div>`
+    ? `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${n}<span style="font-size:24px;color:var(--muted)">/6</span></b><span>timbri sul passaporto</span><small class="muted">${n >= 6 ? 'scheda completa' : 'ne mancano ' + (6 - n)}</small></div>`
     : `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${fatte}<span style="font-size:24px;color:var(--muted)">/24</span></b><span>schede consegnate</span><small class="muted">${S.arc.filter((c) => c.preso).length} corsi già presi</small></div>`;
-  const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Il passaporto di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 8 · livello ${LEVELS[levelOf(n)]}${n < 8 ? ' · si accendono da soli quando il pezzo è fatto' : ''}</span></div>
+  const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Il passaporto di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 6 · livello ${LEVELS[levelOf(n)]}${n < 6 ? ' · si accendono da soli quando il pezzo è fatto' : ''}</span></div>
     <div class="stamps">${STAMPS.map(([k, t, sub, man], i) => { const on = !!d.timbri?.[k]; const stl = on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; return `<button class="stamp" disabled style="cursor:default" aria-pressed="${on}"><i style="${stl};transform:rotate(${on ? (i % 2 ? 6 : -8) : 0}deg)">${on ? '✓' : i + 1}</i><b>${t}</b><small>${on ? 'timbrato' : sub}</small></button>`; }).join('')}</div></section>` : '';
   const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-cosa', len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 'f-cornice', len(d.cornice) >= 40], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
   const quests = mine ? `<section class="panel softmint"><div class="kicker" style="color:var(--mint)">Prossimi passi</div><ul>${open.length ? open.map((t) => `<li><a href="#/scheda" data-act="gof" data-f="${t[1]}" style="color:var(--mint);font-weight:700">${t[0]} →</a></li>`).join('') : '<li>La scheda è completa.</li>'}</ul></section>` : '';
   if (part === 'passaporto') {
     return mine ? `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine} · ${esc(c0?.nome || '')}</span>
-      <h1 class="display h1">Il tuo<br><span class="amber">passaporto</span></h1><span class="note" style="font-size:16px;max-width:560px">Ha 8 timbri. Ognuno è un pezzo della scheda del tuo corso: quando lo completi si accende.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${stampsHtml}${quests}`
+      <h1 class="display h1">Il tuo<br><span class="amber">passaporto</span></h1><span class="note" style="font-size:16px;max-width:560px">Ha 6 timbri. Ognuno è un pezzo della scheda del tuo corso: quando lo completi si accende.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${stampsHtml}${quests}`
       : '<section class="panel"><p class="note" style="margin:0">Il passaporto ce l\'ha ogni Maestro, uno per corso. Tu i corsi li guardi dalla mappa.</p></section>';
   }
   const ri = S.ri.find((r) => r.entro && daysTo(r.entro) >= 0);
@@ -457,10 +457,11 @@ async function render() {
     if (route === 'isola' || route === 'passaporto') { if (!S.sel) S.sel = myCourse() || 'ER1'; if (myCourse() && S.schedaCorso !== myCourse()) await loadScheda(myCourse()); await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola(route === 'passaporto' ? 'passaporto' : 'mappa')}</div>`; }
     else if (route === 'numeri') { await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${NUM.home(myCourse(), ruolo(), S.profilo.ambito)}</div>`; NUM.animate(main); }
     else if (route === 'scheda') {
-      const want = myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
+      const qc = new URLSearchParams(location.hash.split('?')[1] || '').get('c'); const qok = qc && S.arc.some((x) => x.codice === qc) ? qc : null;
+      const want = qok || myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
       if (want && S.schedaCorso !== want) await loadScheda(want);
       await PO.load();
-      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">La vetrina <span class="amber">del tuo corso</span></h1></div>${viewScheda()}</div>`;
+      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${myCourse() && S.schedaCorso !== myCourse() ? `La vetrina <span class="amber">di ${esc(S.schedaCorso)}</span></h1></div><div class="panel softmint"><b>Stai guardando la scheda di ${esc(S.schedaCorso)} in sola lettura.</b> Serve a non sovrapporvi e a prendere ispirazione. <a href="#/scheda" style="color:var(--mint);font-weight:800">Torna alla tua →</a></div>` : 'La vetrina <span class="amber">del tuo corso</span></h1></div>'}${viewScheda()}</div>`;
       refreshScheda();
       if (S.focus) { const f = document.getElementById(S.focus); S.focus = null; if (f) { f.scrollIntoView({ block: 'center' }); if (f.focus) f.focus(); } }
       if (!canWrite(S.schedaCorso)) lockMain(main);
@@ -598,8 +599,8 @@ document.addEventListener('click', async (e) => {
   if (a === 'gof') { S.focus = b.dataset.f; return; }
   if (a === 'pin') {
     const code = b.dataset.code; S.sel = code; const c = S.arc.find((x) => x.codice === code);
-    const vai = ruolo() === 'maestro' ? code === myCourse() : ruolo() === 'ambito' ? c?.ambito === S.profilo.ambito : true;
-    if (vai) { await loadScheda(code); S.czCode = code; location.hash = '#/scheda'; return; }
+    const vai = !!c;
+    if (vai) { location.hash = '#/scheda?c=' + code; return; }
     await render();
   }
   if (a === 'stamp') {
