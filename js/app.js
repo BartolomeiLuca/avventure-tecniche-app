@@ -7,9 +7,10 @@ import { createBudget } from './budget.js';
 import { createEquipaggio } from './equipaggio.js';
 import { createNumeri } from './numeri.js';
 import { createSpunti } from './spunti.js';
+import { createDomande } from './domande.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP;
+let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = 'img/logo-cn27.svg';
@@ -60,6 +61,8 @@ NUM = createNumeri({ sb, esc, amb: (n) => AMB[n] || { col: 'var(--muted)' } });
 DOC = createDoc({ sb, esc }); DOC.bind();
 SP = createSpunti({ sb, esc }); SP.bind();
 PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
+DQ = createDomande({ sb, esc, toast, me: () => S.profilo, arc: () => S.arc });
+DQ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
 const isGdl = () => ['admin', 'ambito', 'settore'].includes(ruolo());
@@ -158,6 +161,7 @@ const DESC = {
   calendario: 'Le scadenze e le tappe del cammino fino al campo.',
   riunioni: 'Gli incontri online: cosa si fa in ciascuno e quando.',
   rubrica: 'Telefoni ed email di tutti, a portata di mano.',
+  domande: 'Quello che non puoi decidere da solo: scrivilo qui, avvisiamo il Responsabile di Contesto. Dopo 5 giorni lavorativi sale ai Responsabili AT.',
   cruscotto: "Come va l'arcipelago: schede, corsi presi, dove serve una mano.",
   persone: 'Chi ha un ruolo nell’app, e chi aspetta di essere ammesso.',
 };
@@ -167,7 +171,7 @@ function header(route) {
   const groups = [
     ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Il passaporto', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il vademecum', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
-    ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'La vetrina del tuo corso nell\'App'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese']]],
+    ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'La vetrina del tuo corso nell\'App'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
     ['tappe', 'Le tappe', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
     ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
@@ -489,6 +493,7 @@ async function render() {
     else if (route === 'ambiti') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DOC.view('ambiti')}</div>`;
     else if (route === 'equipaggio') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.view()}</div>`; }
     else if (route === 'po') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await PO.view()}</div>`;
+    else if (route === 'domande') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DQ.view()}</div>`;
     else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
     else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
