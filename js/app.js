@@ -173,7 +173,7 @@ function header(route) {
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il vademecum', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
     ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'La vetrina del tuo corso nell\'App'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
     ['tappe', 'Le tappe', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
-    ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
+    ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() || ruolo() === 'settore' ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
   const links = groups;
   let chip;
@@ -497,7 +497,7 @@ async function render() {
     else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
     else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
-    else if (route === 'persone' && isAdmin()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewPersone()}</div>`;
+    else if (route === 'persone' && (isAdmin() || ruolo() === 'settore')) { main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewPersone()}</div>`; if (!isAdmin()) lockMain(main); }
     else if (route === 'rubrica') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.rubrica()}</div>`; }
     else main.innerHTML = viewSoon(route);
     if (DESC[route] && route !== 'isola') { const h1 = main.querySelector('h1'); if (h1 && !main.querySelector('.pdesc')) h1.insertAdjacentHTML('afterend', `<p class="pdesc">${esc(DESC[route])}</p>`); }
