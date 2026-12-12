@@ -136,9 +136,14 @@ async function saveScheda(patch, immediate) {
 function header(route) {
   const p = S.profilo;
   const maestro = p.ruolo === 'maestro';
-  const links = [['isola', "L'isola"], ...(isGdl() ? [['cruscotto', 'Cruscotto']] : []), ...(isAdmin() ? [['persone', 'Persone']] : []),
-    ['vademecum', 'Vademecum'], ['spunti', 'Spunti'], ['ambiti', 'Gli ambiti'], ['po', 'Prove PO'], ['scheda', 'La scheda'], ['corso', 'Il corso'], ['budget', 'Budget'], ['riunioni', 'Riunioni'], ['calendario', 'Calendario'],
-    ['capi', 'Capi Corso'], ['equipaggio', "L'equipaggio"]];
+  const groups = [
+    ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Il passaporto', 'I tuoi 8 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', 'I passeggeri', "Chi c'è a bordo"]]],
+    ['rotta', 'La rotta', [['vademecum', 'Il vademecum', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
+    ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'Il progetto del corso'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese']]],
+    ['tappe', 'Le tappe', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
+    ...(isGdl() ? [['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], ...(isAdmin() ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]] : [])
+  ];
+  const links = groups;
   let chip;
   if (maestro) {
     const n = timbriOf(S.scheda?.dati) || S.arc.find((x) => x.codice === p.corso)?.timbri || 0;
@@ -148,7 +153,7 @@ function header(route) {
     chip = `<div class="av" style="background:var(--amber)">${esc(ini)}</div><div><div class="lv">${esc(RUOLO_BREVE(p))}</div><button data-act="logout">Esci</button></div>`;
   }
   return `<header class="top"><a class="brand" href="#/isola"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><b>AVVENTURE TECNICHE</b><span>Campo Nazionale 2027 · tavolo dei Maestri</span></div></a>
-  <nav class="nav">${links.map(([k, l]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${l}</a>`).join('')}</nav><div class="chip">${chip}</div></header>`;
+  <nav class="nav">${groups.map(([k, l, items]) => `<div class="ng${items.some((it) => it[0] === route) ? ' on' : ''}"><button type="button" class="ngb" aria-expanded="false">${l} <i>▾</i></button><div class="ngm">${items.map(([r, t, d]) => `<a href="#/${r}" class="${route === r ? 'on' : ''}"><b>${t}</b><small>${d}</small></a>`).join('')}</div></div>`).join('')}</nav><div class="chip">${chip}</div></header>`;
 }
 
 function mapSvg() {
@@ -245,7 +250,7 @@ function viewOnboarding() {
   <span class="note">Se scegli il corso sbagliato, Luca lo libera in un attimo.</span><button type="button" class="btn alt sm" data-act="logout" style="align-self:flex-start">Esci</button></form></div>`;
 }
 
-function viewIsola() {
+function viewIsola(part) {
   const p = S.profilo; const mine = myCourse();
   const prox = S.ms.filter((m) => m.tipo === 'scadenza' && daysTo(m.data) >= 0)[0];
   const sc = S.ms.filter((m) => daysTo(m.data_fine || m.data) >= 0).slice(0, 5);
@@ -261,18 +266,22 @@ function viewIsola() {
   const todo = [['Scrivi «Cosa si fa» in due frasi', 30, len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 20, len(d.output) >= 30], ['Scegli la prova di PO', 20, len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 30, len(d.cornice) >= 40], ['Scegli le etichette', 10, (d.etichette || []).length > 0]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
   const quests = mine ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Missioni di oggi</div><div class="quests">${open.length ? open.map((t) => `<div><span class="box"></span><span>${t[0]}</span><span class="xp">+${t[1]} XP</span></div>`).join('') : '<div><span class="box" style="background:#0b1026;color:var(--amber)">✓</span><span>Tutte le missioni della scheda sono compiute</span></div>'}</div></div>` : '';
+  if (part === 'passaporto') {
+    return mine ? `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine} · ${esc(c0?.nome || '')}</span>
+      <h1 class="display h1">Il tuo<br><span class="amber">passaporto</span></h1><span class="note" style="font-size:16px;max-width:560px">Ha 8 timbri. Ognuno è un pezzo della scheda del tuo corso: quando lo completi si accende. A 6 sei al largo, a 8 hai finito.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${quests}${stampsHtml}`
+      : '<section class="panel"><p class="note" style="margin:0">Il passaporto ce l\'ha ogni Maestro, uno per corso. Tu i corsi li guardi dalla mappa.</p></section>';
+  }
   const ri = S.ri.find((r) => r.entro && daysTo(r.entro) >= 0);
   const riunione = ri ? `<section style="display:flex;flex-wrap:wrap;border-radius:30px;overflow:hidden;border:1px solid var(--line)"><div style="flex:1 1 200px;max-width:100%;background:var(--mint);color:#0b1026;padding:26px;display:flex;flex-direction:column;justify-content:space-between;gap:20px"><span class="kicker" style="color:#0b1026">Prossima riunione</span><div><div class="display" style="font-size:54px">${dt(ri.entro).getDate()}</div><div class="display" style="font-size:18px;font-weight:700">${dt(ri.entro).toLocaleDateString('it-IT', { month: 'long' }).toUpperCase()}</div></div><span style="font-size:13px;font-weight:700">entro questa data</span></div>
     <div style="flex:5 1 520px;min-width:0;background:var(--panel);padding:26px 28px;display:flex;flex-direction:column;gap:16px"><h2 class="h2">${esc(ri.titolo)}</h2><span class="note" style="font-size:14px">${esc(ri.obiettivo || '')}</span>
     <div class="attivita">${ri.riunione_attivita.filter((a) => a.tipo && a.tipo !== 'odg').map((a) => `<div><small>${a.tipo.toUpperCase()} · ${a.durata_min || 10}'</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:12px">${esc(a.testo)}</span></div>`).join('')}</div></div></section>` : '';
   return `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine ? `${p.ambito || c0?.ambito} · ${mine} ${esc(c0?.nome || '')}` : 'Il mare visto dalla torre'}</span>
-    <h1 class="display h1">L'isola delle<br><span class="amber">tecniche</span></h1><span class="note" style="font-size:16px;max-width:520px">Ventiquattro approdi, un solo mare. Ogni scheda timbrata accende il tuo.</span></div>
-    <div class="row" style="gap:14px">${prox ? `<div class="stat" style="background:var(--coral);color:#0b1026"><b>${daysTo(prox.data)}</b><span>giorni alla consegna</span><small>${fmt(prox.data)} · ${esc(prox.titolo)}</small></div>` : ''}${hero2}</div></section>
-  ${NUM.home(mine)}
+    <h1 class="display h1">L'isola delle<br><span class="amber">tecniche</span></h1><span class="note" style="font-size:16px;max-width:520px">Ventiquattro approdi, un solo mare.</span></div>
+    <div class="row" style="gap:14px">${prox ? `<div class="stat" style="background:var(--coral);color:#0b1026"><b>${daysTo(prox.data)}</b><span>giorni alla prossima consegna</span><small>${fmt(prox.data)} · ${esc(prox.titolo)}</small></div>` : ''}${hero2}</div></section>
   <section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section>
   <section class="row" style="align-items:stretch"><div class="panel grow" style="flex:3 1 620px;padding:16px;background:#0f1733;display:flex;flex-direction:column;gap:10px"><div class="mapbox">${mapSvg()}<span class="maptag" style="left:3%;top:10%">LA PARTENZA</span><span class="maptag" style="right:3%;top:49%">IL RITORNO</span>${ISLE.map((i) => `<span class="zone" style="left:${i.zx}%;top:${i.zy}%;color:${i.col}">${i.nome}</span>`).join('')}${pinsHtml()}</div>
     <div class="legend"><span><i style="background:#eef0ff"></i>consegnata</span><span><i style="border:3px solid #eef0ff"></i>in progettazione</span><span><i style="border:2px dashed #7f88bf"></i>non iniziata</span></div></div>
-    <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}${quests}</aside></section>${stampsHtml}${riunione}`;
+    <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}</aside></section>`;
 }
 
 const poListOf = (d) => (Array.isArray(d?.po_list) ? d.po_list : len(d?.prova) ? [{ spec: d.po_spec || '', n: d.po_n || 4, testo: d.prova, nota: d.prova_note || '' }] : []);
@@ -416,7 +425,8 @@ async function render() {
   app.innerHTML = `<div class="wrap">${header(route)}<main id="main"><p class="note">Carico…</p></main></div>`;
   const main = $('#main');
   try {
-    if (route === 'isola') { if (!S.sel) S.sel = myCourse() || 'ER1'; if (myCourse() && S.schedaCorso !== myCourse()) await loadScheda(myCourse()); await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola()}</div>`; NUM.animate(main); }
+    if (route === 'isola' || route === 'passaporto') { if (!S.sel) S.sel = myCourse() || 'ER1'; if (myCourse() && S.schedaCorso !== myCourse()) await loadScheda(myCourse()); await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola(route === 'passaporto' ? 'passaporto' : 'mappa')}</div>`; }
+    else if (route === 'numeri') { await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${NUM.home(myCourse(), ruolo(), S.profilo.ambito)}</div>`; NUM.animate(main); }
     else if (route === 'scheda') {
       const want = myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
       if (want && S.schedaCorso !== want) await loadScheda(want);
@@ -471,6 +481,14 @@ async function boot() {
     if (was !== session.user.id) { await loadProfilo(); if (S.profilo?.approvato) await loadCommon(); await render(); }
   });
 }
+
+/* ---------- tendine del menu ---------- */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.ngb');
+  document.querySelectorAll('.ng.open').forEach((g) => { if (!b || g !== b.parentElement) { g.classList.remove('open'); g.firstElementChild?.setAttribute('aria-expanded', 'false'); } });
+  if (b) { const g = b.parentElement; g.classList.toggle('open'); b.setAttribute('aria-expanded', g.classList.contains('open') ? 'true' : 'false'); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.ng.open').forEach((g) => g.classList.remove('open')); });
 
 /* ---------- eventi ---------- */
 document.addEventListener('submit', async (e) => {
