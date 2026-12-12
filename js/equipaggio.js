@@ -13,16 +13,18 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
     const [a, b] = await Promise.all([sb.rpc('equipaggio'), sb.from('equipaggio_profilo').select('*').eq('user_id', uid).maybeSingle()]);
     if (a.error) throw a.error;
     E.rows = a.data || []; E.mine = b.data || { user_id: uid, perche: '', posso: '', cerco: '', foto_path: null };
-    const paths = [...new Set(E.rows.map((r) => r.foto_path).filter(Boolean))]; E.urls = {};
+    const paths = [...new Set([...E.rows.map((r) => r.foto_path), E.mine.foto_path].filter(Boolean))].filter((x) => !E.urls[x]);
     if (paths.length) {
-      const { data } = await sb.storage.from('equipaggio').createSignedUrls(paths, 3600);
-      (data || []).forEach((x) => { if (x.signedUrl) E.urls[x.path] = x.signedUrl; });
+      sb.storage.from('equipaggio').createSignedUrls(paths, 3600).then(({ data }) => {
+        (data || []).forEach((x) => { if (x.signedUrl) E.urls[x.path] = x.signedUrl; });
+        document.querySelectorAll('.eqb[data-p]').forEach((el) => { const u = E.urls[el.dataset.p]; if (!u || el.querySelector('img')) return; const im = document.createElement('img'); im.src = u; im.alt = ''; im.decoding = 'async'; im.loading = 'lazy'; im.width = 56; im.height = 56; el.textContent = ''; el.appendChild(im); });
+      }).catch(() => {});
     }
   }
 
   const bollo = (r, big) => {
     const u = r.foto_path && E.urls[r.foto_path];
-    return `<span class="eqb${big ? ' big' : ''}" aria-hidden="${u ? 'false' : 'true'}">${u ? `<img src="${esc(u)}" alt="Foto di ${esc(nomeC(r))}" loading="lazy">` : esc(ini(r))}</span>`;
+    return `<span class="eqb${big ? ' big' : ''}" ${!u && r.foto_path ? `data-p="${esc(r.foto_path)}" ` : ''}aria-hidden="${u ? 'false' : 'true'}">${u ? `<img src="${esc(u)}" alt="Foto di ${esc(nomeC(r))}" loading="lazy">` : esc(ini(r))}</span>`;
   };
   const contatti = (r) => [r.telefono ? `<a href="tel:${esc(r.telefono.replace(/[^\d+]/g, ''))}">${esc(r.telefono)}</a>` : '', r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''].filter(Boolean).join(' · ');
   const gemello = (code) => { const g = GEMELLI.find((x) => x[0] === code || x[1] === code); if (!g) return ''; const other = g[0] === code ? g[1] : g[0]; return `<span class="pill" style="background:var(--sky);color:#0b1026">GEMELLO DI ${other}</span>`; };
