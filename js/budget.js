@@ -23,7 +23,7 @@ export function createBudget({ sb, esc, toast }) {
       <button type="button" class="pillbtn small ${r.stato === 'sostenuta' ? 'on' : ''}" data-bd="stato" data-id="${r.id}" aria-pressed="${r.stato === 'sostenuta'}" title="Segna come già pagata / solo prevista">${r.stato === 'sostenuta' ? 'Pagata' : 'Prevista'}</button>
       <button type="button" class="btn alt sm" data-bd="del" data-id="${r.id}" aria-label="Elimina la voce ${esc(r.voce)}">Elimina</button></div></div>`).join('');
     return `<div class="bdhead"><div><small>SOSTENUTO</small><b style="color:var(--mint)">${fmtE(sost)}</b></div><div><small>PREVISTO</small><b style="color:var(--amber)">${fmtE(prev)}</b></div>
-      <div><small>${t != null ? 'DISPONIBILE' : 'TETTO'}</small><b style="color:${left != null && left < 0 ? 'var(--coral)' : 'var(--ink)'}">${t != null ? fmtE(left) : 'da definire'}</b></div></div>
+      <div><small>${t != null ? 'DISPONIBILE' : 'TETTO'}</small><b style="color:${left != null && left < 0 ? 'var(--coral)' : 'var(--ink)'}">${t != null ? fmtE(left) : '—'}</b></div></div>
       ${barHtml(sost, prev, t || 0)}
       ${left != null && left < 0 ? `<p class="note" style="color:var(--coral);font-weight:700;margin:6px 0 0">Hai superato il tetto di ${fmtE(-left)}. Parlane con il tuo supervisore prima di spendere altro.</p>` : ''}
       <div class="list" style="margin-top:14px">${rows || '<p class="note" style="margin:0">Nessuna spesa ancora. Scrivi qui ogni acquisto che prevedi o che hai fatto: il GdL vede i totali aggiornati.</p>'}</div>
@@ -45,13 +45,13 @@ export function createBudget({ sb, esc, toast }) {
     const b = B.bud; const t = b?.tetto;
     const figs = t != null
       ? `<div class="bdhead"><div><small>A RAGAZZO</small><b>${fmtE(b.per_ragazzo)}</b></div><div><small>PER ISTANZA</small><b>${fmtE(b.per_istanza)}</b></div><div><small>TOTALE DEL CORSO</small><b class="amber">${fmtE(t)}</b></div></div>
-         <p class="note" style="margin:8px 0 0">Il totale vale per <b>tutte le istanze e tutti i giorni</b>: è il tetto per l'intero corso, non per una giornata.</p>`
-      : `<p class="note" style="font-size:15px;margin:0">Il tetto di questo corso arriva quando avremo i preventivi dei fornitori esterni. Intanto puoi registrare le spese che prevedi.</p>`;
+         <p class="note" style="margin:8px 0 0">È il <b>tetto massimo di spesa</b> del corso e vale per <b>tutte le istanze e tutti i giorni</b>, non per una giornata.</p>`
+      : `<p class="note" style="font-size:15px;margin:0">Per questo corso non c'è un budget assegnato.</p>`;
     return `${selector}<div><div class="kicker">Il tetto</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Il budget di ${esc(nome)}: <span class="amber">quanto puoi spendere</span></h1></div>
     <section class="panel"><h2 class="h2" style="margin-bottom:12px">Quanto hai a disposizione</h2>${figs}</section>
     <section class="panel bdcols"><div><h3 class="h3">Incluso</h3>${li(b?.incluso || [])}</div><div><h3 class="h3">Escluso</h3>${li(b?.escluso || [])}</div></section>
     <section class="panel" id="bdspese"><h2 class="h2" style="margin-bottom:12px">Come sta andando</h2><div id="bdbody">${speseHtml()}</div></section>
-    <p class="note">Questo budget lo vedono il Maestro del corso, il supervisore dell'ambito e il GdL. Le cifre sono indicative e si aggiornano con i numeri definitivi del campo.</p>`;
+    <p class="note">Questo budget lo vedono il Maestro del corso, il supervisore dell'ambito e il GdL.</p>`;
   }
 
   async function cruscotto(corsi) {
@@ -61,7 +61,7 @@ export function createBudget({ sb, esc, toast }) {
     const per = {}; (b.data || []).forEach((r) => { const o = per[r.corso] || (per[r.corso] = { s: 0, p: 0 }); (r.stato === 'sostenuta' ? (o.s += Number(r.importo)) : (o.p += Number(r.importo))); });
     const S = Object.values(per).reduce((x, o) => x + o.s, 0); const P = Object.values(per).reduce((x, o) => x + o.p, 0);
     const rows = corsi.map((c) => { const o = per[c.codice] || { s: 0, p: 0 }; const t = tetti[c.codice]; const over = t != null && o.s + o.p > t;
-      return `<div class="bdc"><div><b>${esc(c.codice)}</b> <span class="note" style="font-size:12px">${esc(c.nome)}</span></div>${barHtml(o.s, o.p, t || 0)}<div class="bdn${over ? ' over' : ''}">${fmtE(o.s + o.p)} <span>/ ${t != null ? fmtE(t) : 'tetto da definire'}</span></div></div>`; }).join('');
+      return `<div class="bdc"><div><b>${esc(c.codice)}</b> <span class="note" style="font-size:12px">${esc(c.nome)}</span></div>${barHtml(o.s, o.p, t || 0)}<div class="bdn${over ? ' over' : ''}">${fmtE(o.s + o.p)} <span>/ ${t != null ? fmtE(t) : '—'}</span></div></div>`; }).join('');
     return `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">La spesa, corso per corso</h2><span class="muted" style="font-size:12px;font-weight:700">Pieno = pagato · chiaro = previsto</span></div>
       <div class="bdhead" style="margin:14px 0"><div><small>SOSTENUTO</small><b style="color:var(--mint)">${fmtE(S)}</b></div><div><small>PREVISTO</small><b style="color:var(--amber)">${fmtE(P)}</b></div><div><small>SPESA AGGIORNATA</small><b>${fmtE(S + P)}</b></div></div>
       <div class="bdgrid">${rows}</div></section>`;

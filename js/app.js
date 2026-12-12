@@ -210,7 +210,7 @@ function viewOnboarding() {
     return `<div class="authwrap"><form class="auth" id="obform"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><div class="kicker">Benvenuto a bordo</div><h1 class="display" style="font-size:28px;margin-top:8px">Come ti <span class="amber">chiami?</span></h1></div>
     <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" required></div></div>
     <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" required></div>
-    <div class="fld"><label for="tel">Telefono <small>· obbligatorio, lo vede solo il coordinamento (agli altri Maestri lo mostri tu, se vuoi)</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" required></div>
+    <div class="fld"><label for="tel">Telefono <small>· obbligatorio, lo vedono gli altri Maestri e il coordinamento</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" required></div>
     <div class="err" id="err"></div><button class="btn" type="submit">Entra</button><button type="button" class="btn alt sm" data-act="logout" style="align-self:flex-start">Esci</button></form></div>`;
   }
   const grid = o.liberi.map((c) => {
@@ -222,7 +222,7 @@ function viewOnboarding() {
   <div><div class="kicker">Ultimo passo</div><h1 class="display" style="font-size:28px;margin-top:8px">Chi sei e <span class="amber">dove sbarchi</span></h1></div>
   <div class="row" style="gap:12px"><div class="fld grow"><label for="nome">Nome</label><input id="nome" value="${esc(p.nome)}" required></div><div class="fld grow"><label for="cognome">Cognome</label><input id="cognome" value="${esc(p.cognome)}" required></div></div>
   <div class="fld"><label for="sezione">Sezione di provenienza</label><input id="sezione" value="${esc(p.sezione)}" required></div>
-  <div class="fld"><label for="tel">Telefono <small>· obbligatorio, lo vede solo il coordinamento (agli altri Maestri lo mostri tu, se vuoi)</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" value="${esc(p.telefono)}" required></div>
+  <div class="fld"><label for="tel">Telefono <small>· obbligatorio, lo vedono gli altri Maestri e il coordinamento</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" minlength="6" value="${esc(p.telefono)}" required></div>
   <div class="tabs"><button type="button" data-act="obmode" data-m="scelta" class="${o.mode === 'scelta' ? 'on' : ''}">Sono un Maestro</button><button type="button" data-act="obmode" data-m="gdl" class="${o.mode === 'gdl' ? 'on' : ''}">Sono del GdL o supervisore</button></div>
   ${o.mode === 'scelta' ? `<div><div class="kicker" style="color:var(--muted);margin-bottom:8px">Il tuo corso</div><div class="cgrid">${grid || '<span class="note">Carico i corsi…</span>'}</div></div>` : '<p class="note">Registri i tuoi dati e Luca ti assegna il ruolo.</p>'}
   <div class="err" id="err"></div>

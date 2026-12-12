@@ -1,4 +1,4 @@
-/* L'equipaggio: i Maestri si presentano. Contatti e foto solo per chi ha fatto l'accesso; telefono/email solo se la persona li accende. */
+/* L'equipaggio: i Maestri si presentano. Foto, telefono ed email li vede solo chi ha fatto l'accesso. */
 const GEMELLI = [['ER5', 'AV1', 'Pionierismo'], ['ER3', 'AV5', 'Fuochismo'], ['ER2', 'AV6', 'Cucina']];
 const CAMPI = [['perche', 'Perché questo corso', 'Che cosa ti ha portato a sceglierlo? Una o due frasi.'], ['posso', 'Dove posso dare una mano', 'Cosa sai fare bene e puoi mettere a disposizione degli altri Maestri.'], ['cerco', 'Dove ho bisogno di una mano', 'Cosa non conosci o non hai ancora risolto. Chiedere è un segno di serietà.']];
 
@@ -12,7 +12,7 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
     const uid = me().user_id;
     const [a, b] = await Promise.all([sb.rpc('equipaggio'), sb.from('equipaggio_profilo').select('*').eq('user_id', uid).maybeSingle()]);
     if (a.error) throw a.error;
-    E.rows = a.data || []; E.mine = b.data || { user_id: uid, perche: '', posso: '', cerco: '', mostra_telefono: false, mostra_email: false, foto_path: null };
+    E.rows = a.data || []; E.mine = b.data || { user_id: uid, perche: '', posso: '', cerco: '', foto_path: null };
     const paths = [...new Set(E.rows.map((r) => r.foto_path).filter(Boolean))]; E.urls = {};
     if (paths.length) {
       const { data } = await sb.storage.from('equipaggio').createSignedUrls(paths, 3600);
@@ -39,11 +39,10 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
 
   function miaHtml() {
     const m = E.mine; const row = E.rows.find((r) => r.user_id === m.user_id) || { nome: me().nome, cognome: me().cognome, foto_path: m.foto_path };
-    const tg = (k, t) => `<label class="eqtg"><input type="checkbox" data-eqf="${k}" ${m[k] ? 'checked' : ''}><span>${t}</span></label>`;
     return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">Il tuo biglietto</h2><span class="note">Lo leggono gli altri Maestri e il coordinamento.</span></div></div>
       <div class="row" style="gap:10px"><button class="btn alt sm" type="button" data-eqact="foto">${m.foto_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>${m.foto_path ? '<button class="btn alt sm" type="button" data-eqact="togli">Togli</button>' : ''}<input type="file" id="eq-file" accept="image/*" hidden></div></div>
       ${CAMPI.map(([k, t, h]) => `<div class="fld"><label for="eq-${k}">${t}</label><textarea id="eq-${k}" rows="2" maxlength="400" data-eqf="${k}" placeholder="${esc(h)}">${esc(m[k] || '')}</textarea></div>`).join('')}
-      <div class="eqpriv"><b>Contatti</b><span class="note" style="margin:0">Per scelta nessuno vede il tuo telefono o la tua email: li vede solo il coordinamento. Se li accendi, li vedono gli altri Maestri dopo l'accesso, mai chi è fuori dall'app.</span>${tg('mostra_telefono', 'Mostra il mio telefono agli altri Maestri')}${tg('mostra_email', 'Mostra la mia email agli altri Maestri')}</div>
+      <p class="note" style="margin:0">Telefono ed email che hai dato all'iscrizione compaiono sul tuo biglietto: li vedono gli altri Maestri e il coordinamento, solo dopo l'accesso all'app.</p>
       <span class="save" id="eqsave" aria-live="polite">Salvato in automatico</span></section>`;
   }
 
@@ -71,8 +70,8 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
 
   async function save(patch) {
     Object.assign(E.mine, patch);
-    const { user_id, perche, posso, cerco, mostra_telefono, mostra_email, foto_path } = E.mine;
-    const { error } = await sb.from('equipaggio_profilo').upsert({ user_id, perche, posso, cerco, mostra_telefono, mostra_email, foto_path, aggiornato_il: new Date().toISOString() }, { onConflict: 'user_id' });
+    const { user_id, perche, posso, cerco, foto_path } = E.mine;
+    const { error } = await sb.from('equipaggio_profilo').upsert({ user_id, perche, posso, cerco, foto_path, aggiornato_il: new Date().toISOString() }, { onConflict: 'user_id' });
     const s = document.getElementById('eqsave'); if (s) s.textContent = error ? 'Non salvato: ' + error.message : 'Salvato';
     if (error) toast('Errore: ' + error.message);
     return !error;
@@ -94,7 +93,6 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
     });
     document.addEventListener('change', async (e) => {
       const t = e.target;
-      if (t.dataset?.eqf && t.type === 'checkbox') { await save({ [t.dataset.eqf]: t.checked }); return; }
       if (t.id === 'eq-file' && t.files?.[0]) {
         try {
           const f = t.files[0]; if (!f.type.startsWith('image/')) throw new Error('Scegli un file immagine.');
