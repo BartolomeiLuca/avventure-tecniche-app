@@ -14,16 +14,23 @@ export function createPO({ sb, esc, me }) {
 
   async function load() {
     if (D) return D;
-    const [s, p, c] = await Promise.all([
+    const [s, p, c, l] = await Promise.all([
       sb.from('specialita').select('*').order('area').order('ordine'),
       sb.from('prove_po').select('*').order('n'),
       sb.from('corsi').select('codice,nome,ambito,specialita').order('ordine'),
+      sb.rpc('po_collegamenti'),
     ]);
     if (s.error) throw s.error;
     const prove = {};
     (p.data || []).forEach((r) => { (prove[r.specialita] ||= []).push(r); });
     const corsi = {};
     (c.data || []).forEach((r) => (r.specialita || []).forEach((n) => { (corsi[norm(n)] ||= []).push(r); }));
+    /* prove scelte nelle schede dei corsi (anche secondarie, anche di altre specialità) */
+    const byCode = Object.fromEntries((c.data || []).map((r) => [r.codice, r]));
+    (l?.data || []).forEach((r) => {
+      const k = norm(r.specialita); const cc = byCode[r.corso];
+      if (cc && !(corsi[k] ||= []).some((x) => x.codice === cc.codice)) corsi[k].push(cc);
+    });
     try { SFE = await (await fetch('data/sfe.json', { cache: 'no-cache' })).json(); } catch { SFE = {}; }
     const sfeN = {}; Object.entries(SFE).forEach(([k, v]) => { sfeN[norm(k)] = v; });
     D = { spec: s.data || [], prove, corsi, sfe: sfeN };
