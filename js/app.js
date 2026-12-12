@@ -63,6 +63,7 @@ PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
 const isGdl = () => ['admin', 'ambito', 'settore'].includes(ruolo());
+const RUOLO_BREVE = (p) => (p.ruolo === 'ambito' ? 'RESP. ' + (p.ambito || '').toUpperCase() : p.ruolo === 'settore' ? 'RESP. SETTORE' : 'RESP. AT');
 const RUOLO_ETI = (p) => (p.ruolo === 'maestro' ? 'MAESTRO ' + (p.corso || '') : p.ruolo === 'ambito' ? 'RESPONSABILE DI CONTESTO · ' + (p.ambito || '').toUpperCase() : p.ruolo === 'settore' ? 'RESPONSABILE SETTORE' : 'RESPONSABILE AT');
 const nomeCorso = (c) => S.arc.find((x) => x.codice === c)?.nome || c;
 function errMsg(e) { const m = e?.message || String(e); return m.replace(/^.*?:\s*/, (x) => (x.length < 30 ? '' : x)); }
@@ -144,7 +145,7 @@ function header(route) {
     chip = `<div class="av">${esc(p.corso)}</div><div><div class="lv">LV ${levelOf(n) + 1} · ${LEVELS[levelOf(n)].toUpperCase()}</div><div class="bar"><i style="width:${n / 8 * 100}%"></i></div><button data-act="logout">Esci</button></div>`;
   } else {
     const ini = ((p.nome || '?')[0] + ((p.cognome || '?')[0])).toUpperCase();
-    chip = `<div class="av" style="background:var(--amber)">${esc(ini)}</div><div><div class="lv">${esc(RUOLO_ETI(p))}</div><button data-act="logout">Esci</button></div>`;
+    chip = `<div class="av" style="background:var(--amber)">${esc(ini)}</div><div><div class="lv">${esc(RUOLO_BREVE(p))}</div><button data-act="logout">Esci</button></div>`;
   }
   return `<header class="top"><a class="brand" href="#/isola"><img src="${LOGO}" alt="Logo CN27 CNGEI"><div><b>AVVENTURE TECNICHE</b><span>Campo Nazionale 2027 · tavolo dei Maestri</span></div></a>
   <nav class="nav">${links.map(([k, l]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${l}</a>`).join('')}</nav><div class="chip">${chip}</div></header>`;
