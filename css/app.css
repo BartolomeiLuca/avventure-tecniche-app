@@ -374,3 +374,10 @@ dialog.spdlg::backdrop{background:rgba(5,8,25,.72)}
 .eqrub{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
 .eqrub>div{padding:12px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
 .stat b{white-space:nowrap}
+
+.scad>div,.scad>div.first{color:var(--ink)}
+.scad>div small{color:var(--mint)}
+.scad>div em{color:var(--amber);opacity:1}
+.scad>div.first{background:#3de0b51f;border-color:var(--mint)}
+.softmint{background:#3de0b51a;border:1px solid #3de0b566;padding:16px 20px}
+.softmint ul{margin:8px 0 0;padding-left:20px;font-size:15px;font-weight:600;line-height:1.7;color:var(--ink)}

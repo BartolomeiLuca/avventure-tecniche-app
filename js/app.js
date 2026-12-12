@@ -120,7 +120,7 @@ async function saveScheda(patch, immediate) {
   const hint = $('#save');
   if (hint) hint.textContent = 'Salvo…';
   const run = async () => {
-    const t = { ...(d.timbri || {}), po: len(d.prova) >= 15 };
+    const t = { ...(d.timbri || {}) }; if (len(d.prova) >= 15) t.po = true;
     d.timbri = t;
     const stato = S.scheda.stato === 'da_iniziare' ? 'in_corso' : S.scheda.stato;
     const { error } = await sb.from('schede').update({ dati: d, stato }).eq('corso', S.schedaCorso);
@@ -278,11 +278,11 @@ function viewIsola(part) {
   const hero2 = mine
     ? `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${n}<span style="font-size:24px;color:var(--muted)">/8</span></b><span>timbri sul passaporto</span><small class="muted">${n >= 8 ? 'scheda completa' : 'ne mancano ' + (8 - n)}</small></div>`
     : `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${fatte}<span style="font-size:24px;color:var(--muted)">/24</span></b><span>schede consegnate</span><small class="muted">${S.arc.filter((c) => c.preso).length} corsi già presi</small></div>`;
-  const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Il passaporto di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 8 · livello ${LEVELS[levelOf(n)]}${n < 8 ? ' · tocca un timbro manuale per segnarlo' : ''}</span></div>
-    <div class="stamps">${STAMPS.map(([k, t, sub, man], i) => { const on = !!d.timbri?.[k]; const stl = on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; return `<button class="stamp" ${man ? `data-act="stamp" data-k="${k}"` : 'disabled style="cursor:default"'} aria-pressed="${on}"><i style="${stl};transform:rotate(${on ? (i % 2 ? 6 : -8) : 0}deg)">${on ? '✓' : i + 1}</i><b>${t}</b><small>${on ? 'timbrato' : sub}</small></button>`; }).join('')}</div></section>` : '';
+  const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Il passaporto di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 8 · livello ${LEVELS[levelOf(n)]}${n < 8 ? ' · tocca un timbro per accenderlo o spegnerlo' : ''}</span></div>
+    <div class="stamps">${STAMPS.map(([k, t, sub, man], i) => { const on = !!d.timbri?.[k]; const stl = on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; return `<button class="stamp" data-act="stamp" data-k="${k}" aria-pressed="${on}"><i style="${stl};transform:rotate(${on ? (i % 2 ? 6 : -8) : 0}deg)">${on ? '✓' : i + 1}</i><b>${t}</b><small>${on ? 'timbrato' : sub}</small></button>`; }).join('')}</div></section>` : '';
   const todo = [['Scrivi «Cosa si fa» in due frasi', 30, len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 20, len(d.output) >= 30], ['Scegli la prova di PO', 20, len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 30, len(d.cornice) >= 40], ['Scegli le etichette', 10, (d.etichette || []).length > 0]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
-  const quests = mine ? `<section class="panel" style="padding:14px 18px"><div class="kicker" style="color:var(--muted)">Prossimi passi</div><ul class="note" style="margin:8px 0 0;padding-left:18px;font-size:14px">${open.length ? open.map((t) => `<li>${t[0]}</li>`).join('') : '<li>La scheda è completa.</li>'}</ul></section>` : '';
+  const quests = mine ? `<section class="panel softmint"><div class="kicker" style="color:var(--mint)">Prossimi passi</div><ul>${open.length ? open.map((t) => `<li>${t[0]}</li>`).join('') : '<li>La scheda è completa.</li>'}</ul></section>` : '';
   if (part === 'passaporto') {
     return mine ? `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine} · ${esc(c0?.nome || '')}</span>
       <h1 class="display h1">Il tuo<br><span class="amber">passaporto</span></h1><span class="note" style="font-size:16px;max-width:560px">Ha 8 timbri. Ognuno è un pezzo della scheda del tuo corso: quando lo completi si accende.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${stampsHtml}${quests}`
@@ -298,7 +298,7 @@ function viewIsola(part) {
   <section class="row" style="align-items:stretch"><div class="panel grow" style="flex:3 1 620px;padding:16px;background:#0f1733;display:flex;flex-direction:column;gap:10px"><div class="mapbox">${mapSvg()}<span class="maptag" style="left:3%;top:10%">LA PARTENZA</span><span class="maptag" style="right:3%;top:49%">IL RITORNO</span>${ISLE.map((i) => `<span class="zone" style="left:${i.zx}%;top:${i.zy}%;color:${i.col}">${i.nome}</span>`).join('')}${pinsHtml()}</div>
     <div class="legend"><span><i style="background:#eef0ff"></i>consegnata</span><span><i style="border:3px solid #eef0ff"></i>in progettazione</span><span><i style="border:2px dashed #7f88bf"></i>non iniziata</span></div></div>
     <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}</aside></section>
-  <div class="kicker" style="color:var(--muted)">Punto carta · le prossime tappe</div><section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section>`;
+  <div class="kicker" style="color:var(--mint)">Punto carta · le prossime tappe</div><section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section>`;
 }
 
 const poListOf = (d) => (Array.isArray(d?.po_list) ? d.po_list : len(d?.prova) ? [{ spec: d.po_spec || '', n: d.po_n || 4, testo: d.prova, nota: d.prova_note || '' }] : []);
@@ -466,7 +466,7 @@ async function render() {
           if (!canWrite(code)) lockMain(main);
         } else {
           if (route === 'corso') await NUM.load();
-          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code))}</div>`;
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code), isAdmin())}</div>`;
           if (route === 'corso') NUM.animate(main);
           CZ.afterRender(route);
           if (!canWrite(code)) lockMain(main);
@@ -560,6 +560,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   if (e.target.id === 'po-sel') { if (e.target.value) { S.poBrowse = e.target.value; await render(); } return; }
   if (e.target.id === 'czsel') { S.czCode = e.target.value; await render(); return; }
+  if (e.target.id === 'istsel') { const r = await sb.rpc('corso_imposta_istanze', { p_corso: S.czCode, p_istanze: +e.target.value }); if (r.error) toast('Errore: ' + r.error.message); else { const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; } await render(); return; }
   if (e.target.id === 'cs') { await loadScheda(e.target.value); await render(); }
 });
 
