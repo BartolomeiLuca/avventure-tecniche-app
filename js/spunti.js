@@ -9,6 +9,7 @@ const CARDS = [
   { id: 'costruire', pill: 'Costruire un’attività', gruppo: 'mestiere' },
   { id: 'tecnica', pill: 'Perché la tecnica educa', gruppo: 'mestiere' },
   { id: 'postura', pill: 'Postura del capo', gruppo: 'mestiere' },
+  { id: 'erranti', pill: 'Spunti per gli Erranti', gruppo: 'erranti' },
 ];
 const TONE = { 'come riconoscere': 'no', 'cosa fare invece': 'si' };
 
@@ -78,7 +79,8 @@ export function createSpunti({ sb, esc }) {
     const grp = (g, tit, sub) => `<section class="panel"><h2 class="h2" style="margin-bottom:4px">${tit}</h2><p class="note" style="margin:0 0 14px">${sub}</p><div class="list" style="gap:10px">${cards.filter((k) => k.gruppo === g).map((k) => `<details class="spk" id="spk-${k.id}"><summary>${esc(k.titolo)}</summary><div class="spbody">${cardBody(k)}</div></details>`).join('')}</div></section>`;
     return `<div><div class="kicker">Prima di scrivere il programma</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Spunti per <span class="amber">progettare il corso</span></h1><p class="note" style="font-size:15px;max-width:640px;margin-top:10px">Regole brevi, da leggere in due minuti. Non sono un esame: sono quello che fa la differenza tra un corso che i ragazzi subiscono e uno che fanno loro.</p></div>
     ${grp('req', 'I 6 requisiti educativi', 'Ogni corso deve averli. Per ognuno: cosa significa, come si fa, come ti accorgi che manca, cosa fare.')}
-    ${grp('mestiere', 'Il mestiere', 'Come costruire un’attività, perché la tecnica educa, come stare davanti ai ragazzi.')}`;
+    ${grp('mestiere', 'Il mestiere', 'Come costruire un’attività, perché la tecnica educa, come stare davanti ai ragazzi.')}
+    ${grp('erranti', 'Per gli Erranti', 'Idee dal GdL per i corsi che lavorano nel sottocampo.')}`;
   }
 
   /* finestra */
