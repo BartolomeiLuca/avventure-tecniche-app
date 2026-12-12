@@ -262,19 +262,27 @@ function viewIsola() {
     <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}${quests}</aside></section>${stampsHtml}${riunione}`;
 }
 
+const poListOf = (d) => (Array.isArray(d?.po_list) ? d.po_list : len(d?.prova) ? [{ spec: d.po_spec || '', n: d.po_n || 4, testo: d.prova, nota: d.prova_note || '' }] : []);
+const poPatch = (list) => ({ po_list: list, prova: list[0]?.testo || '', prova_note: list[0]?.nota || '', po_spec: list[0]?.spec || '', po_n: list[0]?.n || null });
 function poField(c, d) {
+  const list = poListOf(d);
   const specs = (c.specialita && c.specialita.length ? c.specialita : [c.nome]);
-  const spec = d.po_spec && specs.includes(d.po_spec) ? d.po_spec : specs[0];
-  const pr = PO.proveFor(spec);
-  const cur = d.po_n || (len(d.prova) ? 4 : 0);
-  const pick = specs.length > 1 ? `<div class="row" style="gap:8px;flex-wrap:wrap">${specs.map((n) => `<button type="button" class="pillbtn ${n === spec ? 'on' : ''}" data-act="pospec" data-v="${esc(n)}" aria-pressed="${n === spec}">${esc(n)}</button>`).join('')}</div>` : '';
-  const opts = pr.map((x) => `<button type="button" class="poopt ${cur === x.n ? 'on' : ''}" data-act="ponum" data-n="${x.n}" aria-pressed="${cur === x.n}"><b>Prova ${x.n}</b><span>${esc(x.testo)}</span></button>`).join('')
-    + `<button type="button" class="poopt ${cur === 4 ? 'on' : ''}" data-act="ponum" data-n="4" aria-pressed="${cur === 4}"><b>Prova 4 · libera</b><span>Proposta dall'Esploratore/trice e/o suggerita dallo staff di Reparto.</span></button>`;
-  return `<div class="fld"><label>4 · Prova di PO <small>· una sola, quella che chiude la specialità ${esc(spec)}</small></label>${pick}
-  ${pr.length ? `<div class="poopts" id="poopts">${opts}</div>` : '<span class="note">Le prove di questa specialità non sono ancora caricate: scrivi qui sotto la prova.</span>'}
-  <input id="f-prova" data-f="prova" value="${esc(d.prova)}" placeholder="Scrivi la prova di PO" ${pr.length && cur !== 4 ? 'hidden' : ''}>
-  <div class="fld" style="margin-top:6px"><label for="f-pnote">Come la copre il tuo corso <small>· facoltativo, una riga</small></label><input id="f-pnote" data-f="prova_note" maxlength="140" value="${esc(d.prova_note)}" placeholder="Es. si chiude con il pane cotto nel forno di terra"></div>
-  <a href="#/po" class="note" data-act="vaipo" data-v="${esc(spec)}">Leggi tutta la specialità: Sapere, Saper fare, Saper essere →</a></div>`;
+  const cards = list.map((e, i) => `<div class="pocard${i ? ' sec' : ''}"><div class="pohead"><span class="po-t ${i ? 'gialla' : 'mio'}">${i ? 'Secondaria' : 'Principale'}</span><b>${esc(e.spec || 'Prova libera')}</b><span class="muted">Prova ${e.n}${e.n === 4 ? ' · libera' : ''}</span><button type="button" class="pillbtn" data-act="porem" data-i="${i}">Togli</button></div>
+    ${e.n === 4 ? `<textarea rows="2" data-poi="${i}" data-pof="testo" placeholder="Scrivi la prova: proposta dall'Esploratore/trice e/o suggerita dallo staff di Reparto">${esc(e.testo)}</textarea>` : `<p>${esc(e.testo)}</p>`}
+    <input data-poi="${i}" data-pof="nota" maxlength="140" value="${esc(e.nota)}" placeholder="Come la copre il tuo corso (facoltativo, una riga)">
+    ${e.spec ? `<a href="#/po" class="note" data-act="vaipo" data-v="${esc(e.spec)}">Leggi tutta la specialità: Sapere, Saper fare, Saper essere →</a>` : ''}</div>`).join('');
+  let adder;
+  if (S.poOpen) {
+    const br = S.poBrowse || specs[0];
+    const pr = PO.proveFor(br);
+    const pills = specs.map((n) => `<button type="button" class="pillbtn ${n === br ? 'on' : ''}" data-act="pobr" data-v="${esc(n)}" aria-pressed="${n === br}">${esc(n)}</button>`).join('');
+    const groups = {}; PO.nomi().forEach((x) => { (groups[x.area] ||= []).push(x.nome); });
+    const sel = `<select id="po-sel" aria-label="Un'altra specialità"><option value="">Un’altra specialità…</option>${Object.entries(groups).map(([a, ns]) => `<optgroup label="${esc(a)}">${ns.map((n) => `<option value="${esc(n)}" ${n === br ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+    const opts = pr.map((x) => `<button type="button" class="poopt" data-act="poadd" data-n="${x.n}"><b>Prova ${x.n}</b><span>${esc(x.testo)}</span></button>`).join('')
+      + `<button type="button" class="poopt" data-act="poadd" data-n="4"><b>Prova 4 · libera</b><span>La scrivi tu, insieme allo staff di Reparto.</span></button>`;
+    adder = `<div class="poadd"><b>Scegli la specialità e la prova</b><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${pills}${sel}</div>${pr.length ? '' : '<span class="note">Le prove di questa specialità non sono ancora caricate: usa la prova 4 e scrivila tu.</span>'}<div class="poopts">${opts}</div><button type="button" class="pillbtn" data-act="poclose">Annulla</button></div>`;
+  } else adder = `<button type="button" class="pillbtn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)" data-act="poopen">${list.length ? '+ Aggiungi un’altra prova (altra specialità o altra prova della stessa)' : '+ Scegli la prova di PO'}</button>`;
+  return `<div class="fld"><label>4 · Prove di PO <small>· una principale, poi quante secondarie vuoi: anche di altre specialità, anche di un’altra area. Al rientro il Capo Reparto riconosce le prove svolte.</small></label>${cards}${adder}</div>`;
 }
 function viewScheda() {
   const gdl = isGdl();
@@ -311,9 +319,7 @@ function refreshScheda() {
   set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
   set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
   set('v-cosa', len(d.cosa) ? d.cosa : 'Qui comparirà quello che scrivi in «Cosa si fa».');
-  const vp = $('#v-prova'); if (vp) vp.innerHTML = len(d.prova) ? esc(d.prova) + (len(d.prova_note) ? `<br><i>${esc(d.prova_note)}</i>` : '') : 'Da scegliere: la prova di PO che chiude la specialità.';
-  document.querySelectorAll('#poopts .poopt').forEach((b) => { const on = Number(b.dataset.n) === (d.po_n || (len(d.prova) ? 4 : 0)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  const fp = $('#f-prova'); if (fp && $('#poopts')) fp.hidden = (d.po_n || (len(d.prova) ? 4 : 0)) !== 4;
+  const vp = $('#v-prova'); if (vp) { const L = poListOf(d).filter((e) => len(e.testo)); vp.innerHTML = L.length ? L.map((e, i) => `<div${i ? ' style="margin-top:8px"' : ''}><b>${esc(e.spec || 'Prova libera')} · prova ${e.n}${i ? '' : ' (principale)'}</b><br>${esc(e.testo)}${len(e.nota) ? `<br><i>${esc(e.nota)}</i>` : ''}</div>`).join('') : 'Da scegliere: la prova di PO che chiude la specialità.'; }
   set('v-output', len(d.output) ? d.output : 'Da scrivere.');
   set('v-cornice', len(d.cornice) ? d.cornice : 'Dove, oggi, la nostra pattuglia è stata coraggiosa insieme?');
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
@@ -481,11 +487,17 @@ document.addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.dataset?.poi !== undefined && S.scheda) {
+    const list = poListOf(S.scheda.dati).map((x) => ({ ...x })); const i = Number(e.target.dataset.poi);
+    if (list[i]) { list[i][e.target.dataset.pof] = e.target.value; S.scheda.dati = { ...S.scheda.dati, ...poPatch(list) }; refreshScheda(); saveScheda(poPatch(list)); }
+    return;
+  }
   const f = e.target.dataset?.f; if (!f || !S.scheda) return;
   S.scheda.dati = { ...(S.scheda.dati || {}), [f]: e.target.value };
   refreshScheda(); saveScheda({ [f]: e.target.value });
 });
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'po-sel') { if (e.target.value) { S.poBrowse = e.target.value; await render(); } return; }
   if (e.target.id === 'czsel') { S.czCode = e.target.value; await render(); return; }
   if (e.target.id === 'cs') { await loadScheda(e.target.value); await render(); }
 });
@@ -516,17 +528,20 @@ document.addEventListener('click', async (e) => {
     await saveScheda({ timbri: t }, true);
     const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; await render();
   }
-  if (a === 'pospec') {
-    const sp = b.dataset.v;
-    S.scheda.dati = { ...S.scheda.dati, po_spec: sp, po_n: undefined, prova: '' };
-    await saveScheda({ po_spec: sp, po_n: null, prova: '' }, true); await render(); return;
+  if (a === 'poopen') { const c = S.arc.find((x) => x.codice === S.schedaCorso); S.poOpen = true; S.poBrowse = (c?.specialita?.length ? c.specialita : [c?.nome])[0]; await render(); return; }
+  if (a === 'poclose') { S.poOpen = false; await render(); return; }
+  if (a === 'pobr') { S.poBrowse = b.dataset.v; await render(); return; }
+  if (a === 'poadd') {
+    const n = Number(b.dataset.n); const sp = S.poBrowse; const list = [...poListOf(S.scheda.dati)];
+    if (n !== 4 && list.some((e) => e.spec === sp && e.n === n)) { S.poOpen = false; await render(); return; }
+    list.push({ spec: sp, n, testo: n === 4 ? '' : PO.proveFor(sp).find((x) => x.n === n)?.testo || '', nota: '' });
+    S.poOpen = false; S.scheda.dati = { ...S.scheda.dati, ...poPatch(list) };
+    await saveScheda(poPatch(list), true); await render(); return;
   }
-  if (a === 'ponum') {
-    const n = Number(b.dataset.n); const c = S.arc.find((x) => x.codice === S.schedaCorso); const specs = c?.specialita?.length ? c.specialita : [c?.nome];
-    const sp = S.scheda.dati.po_spec && specs.includes(S.scheda.dati.po_spec) ? S.scheda.dati.po_spec : specs[0];
-    const d0 = S.scheda.dati; const cur0 = d0.po_n || (len(d0.prova) ? 4 : 0); const t = n === 4 ? (cur0 === 4 ? d0.prova || '' : '') : PO.proveFor(sp).find((x) => x.n === n)?.testo || '';
-    const fp = $('#f-prova'); if (fp) fp.value = t;
-    await saveScheda({ po_spec: sp, po_n: n, prova: t }); refreshScheda(); if (n === 4 && fp) fp.focus(); return;
+  if (a === 'porem') {
+    const list = poListOf(S.scheda.dati).filter((_, i) => i !== Number(b.dataset.i));
+    S.scheda.dati = { ...S.scheda.dati, ...poPatch(list) };
+    await saveScheda(poPatch(list), true); await render(); return;
   }
   if (a === 'vaipo') { PO.focus(b.dataset.v); return; }
   if (a === 'fisico') { await saveScheda({ fisico: b.dataset.v }); S.scheda.dati.fisico = b.dataset.v; refreshScheda(); }

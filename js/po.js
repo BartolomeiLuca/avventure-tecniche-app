@@ -114,5 +114,5 @@ export function createPO({ sb, esc, me }) {
     });
   }
 
-  return { view, bind, load: async () => { await load(); }, proveFor, focus };
+  return { view, bind, load: async () => { await load(); }, proveFor, focus, nomi: () => (D?.spec || []).map((x) => ({ nome: x.nome, area: x.area })) };
 }
