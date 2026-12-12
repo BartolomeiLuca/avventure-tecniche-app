@@ -480,7 +480,7 @@ document.addEventListener('submit', async (e) => {
     const email = $('#em').value.trim(); const password = $('#pw').value; err.textContent = '';
     const r = S.auth === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password });
     if (r.error) { err.textContent = r.error.message.includes('Invalid login') ? 'Email o password non corrette.' : r.error.message; return; }
-    if (!r.data.session) err.textContent = 'Controlla la posta: devi confermare l\'email prima di entrare.';
+    if (!r.data.session) err.textContent = 'Controlla la posta, anche lo spam: apri il link per confermare l\'email, poi entra.';
   }
   if (f.id === 'recform') {
     const { error } = await sb.auth.updateUser({ password: $('#pw1').value });
