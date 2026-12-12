@@ -53,7 +53,7 @@ export function createPO({ sb, esc, me }) {
         ? '<p class="note">Specialità jolly: la prova si costruisce su misura con il Reparto, non ha prove fisse.</p>'
         : '<p class="note">Prove non ancora caricate: non sono nei PDF del progetto.</p>';
     const sf = D.sfe[norm(s.nome)];
-    const sfe = sf ? `<details class="po-sfe" ${scopeNow() === 'mie' ? 'open' : ''}><summary>Sapere · Saper fare · Saper essere</summary><div class="po-3">${[['Sapere', sf.sapere], ['Saper fare', sf.fare], ['Saper essere', sf.essere]].map(([t, a]) => `<div><h4>${t}</h4><ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
+    const sfe = sf ? `<details class="po-sfe" ${scopeNow() === 'mie' ? 'open' : ''}><summary>Sapere · Saper fare · Saper essere${sf.derivato ? ' <em class="po-der">desunti dalle prove, da validare</em>' : ''}</summary><div class="po-3">${[['Sapere', sf.sapere], ['Saper fare', sf.fare], ['Saper essere', sf.essere]].map(([t, a]) => `<div><h4>${t}</h4><ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
     return `<article class="po-card${pr.length ? '' : ' empty'}" style="--ac:${col}">
       <header><div><h3>${esc(s.nome)}</h3>${s.obiettivo ? `<small>PEG ${esc(s.obiettivo)}</small>` : ''}</div>
       <div class="po-tags"><span class="po-t ${s.tipo}">${s.jolly ? 'jolly' : s.tipo}</span>${mio ? '<span class="po-t mio">del tuo corso</span>' : ''}</div></header>
