@@ -3,11 +3,20 @@ const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pa
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
 const PR0 = 720; const PR1 = 810; /* pausa pranzo: 12:00–13:30, non negoziabile */
 const FINE_STD = 990; /* termine 16:30, non negoziabile (Avamposto ed Erranti) */
+const TIPI = [['Gioco', ['Grande Gioco', 'Gioco a basi', 'Gioco serale', 'Tappabuchi']],
+  ['Tecnica', ['Tecnica (pionieristica, topografia, cucina, primo soccorso…)', 'Trapasso delle nozioni', 'Specialità / Specialista']],
+  ['Pattuglia e Reparto', ['Riunione di Pattuglia', 'Consiglio di Pattuglia', 'Consiglio di Reparto (CdR)', 'Alta Pattuglia', 'Gara tra Pattuglie', 'Posti d’azione / Incarichi']],
+  ['Legge e Promessa', ['Consiglio della Legge', 'Percorso Promessa', 'Cerimonia']],
+  ['Progressione', ['Progressione Verticale (PV)', 'Progressione Orizzontale (PO)', 'Impresa', 'Missione']],
+  ['Aria aperta', ['Uscita di Reparto', 'Uscita di Pattuglia', 'Campo estivo']],
+  ['Servizio', ['Servizio']],
+  ['Spirito e riflessione', ['Veglia', 'Momento spirituale', 'Sedimentazione', 'Verifica']]];
+const TIPI_FLAT = TIPI.flatMap((g) => g[1]);
 const SITUAZIONI = ['Pioggia o maltempo', 'Caldo eccessivo', 'Ritardo sul programma', 'Materiali mancanti', 'Infortunio', 'Gruppo poco coinvolto', 'Pochi Capi presenti'];
 const STATI = [['Da contattare', '#4a5599'], ['Contattato', '#ffc233'], ['Ci sta', '#3de0b5'], ['Non può', '#ff5d4a']];
 
 export function createCorso({ sb, esc, toast }) {
-  const Z = { code: null, info: null, mom: [], mat: [], capi: [], q: null, open: new Set(), timers: {}, pend: {} };
+  const Z = { code: null, info: null, mom: [], mat: [], capi: [], q: null, open: new Set(), altro: new Set(), timers: {}, pend: {} };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
   const dstart = () => { try { return localStorage.getItem('at_dstart') || '09:00'; } catch { return '09:00'; } };
   const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -34,6 +43,8 @@ export function createCorso({ sb, esc, toast }) {
   const perIst = (m) => num(m.quantita) * mult(m);
   const totale = (m) => perIst(m) * Z.info.istanze * (m.riutilizzabile ? 1 : Z.info.giorni);
   const natura = (m) => (m.riutilizzabile ? 'riutilizzabile' : m.di_recupero ? 'di_recupero' : 'monouso');
+  const sumSc = (m) => (m.scaletta || []).reduce((a, r) => a + (Number(r.dur) || 0), 0);
+  function syncDur(m) { const t = sumSc(m); if (t > 0 && m.durata_min !== t) { m.durata_min = t; patch('momenti', m.id, { durata_min: t }); } }
   const f1 = (n) => (Math.round(n * 100) / 100).toLocaleString('it-IT');
   const fineGiorno = () => (Z.info?.ambito === 'Crocevia' ? null : FINE_STD);
   function timeline() {
@@ -72,7 +83,7 @@ export function createCorso({ sb, esc, toast }) {
     if (i.error) throw i.error; if (m.error) throw m.error; if (a.error) throw a.error; if (q.error) throw q.error;
     let quadro = q.data;
     if (!quadro) { const ins = await sb.from('corso_quadro').insert({ corso: code }).select().single(); quadro = ins.data || null; }
-    Z.info = i.data; Z.mom = m.data || []; Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b_situazioni: [] };
+    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b_situazioni: [] };
   }
 
   /* ---------- il corso ---------- */
@@ -102,17 +113,33 @@ export function createCorso({ sb, esc, toast }) {
       <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza · rischi e come si gestiscono', '')}${fld('benessere_note', 'Benessere · acqua, ombra, pause, bisogni particolari', '')}</div>
       <div class="row" style="gap:12px">${inp('sicurezza_referente', 'Referente sicurezza')}${inp('benessere_referente', 'Referente benessere')}</div></div>`;
   }
+  function tipoHtml(m) {
+    const cur = m.tipo_attivita || ''; const known = TIPI_FLAT.includes(cur); const alt = Z.altro.has(m.id) || (cur && !known);
+    const selv = known ? cur : alt ? '__altro' : '';
+    return `<div class="fld"><label>Tipo di attività</label><select data-tipo="${m.id}" aria-label="Tipo di attività"><option value="">— scegli —</option>${TIPI.map(([g, it]) => `<optgroup label="${g}">${it.map((v) => `<option value="${esc(v)}" ${v === selv ? 'selected' : ''}>${v}</option>`).join('')}</optgroup>`).join('')}<option value="__altro" ${selv === '__altro' ? 'selected' : ''}>Altro…</option></select>
+      <input type="text" data-t="momenti" data-id="${m.id}" data-k="tipo_attivita" data-alt="${m.id}" value="${esc(known ? '' : cur)}" placeholder="Di che tipo di attività si tratta?" style="margin-top:6px;${alt ? '' : 'display:none'}"></div>`;
+  }
+  function scalettaHtml(m) {
+    const sc = m.scaletta || [];
+    return `<div class="fld"><label>Scaletta del momento <small>· ogni passo con la sua durata: la somma è la durata del momento</small></label><div class="list" style="gap:8px">${sc.map((r, j) => `<div class="srow2"><span class="sct" data-sct="${m.id}|${j}"></span>
+      <input type="number" min="5" step="5" inputmode="numeric" data-sc="${m.id}" data-j="${j}" data-f="dur" value="${r.dur || ''}" placeholder="min" aria-label="Durata in minuti">
+      <input type="text" data-sc="${m.id}" data-j="${j}" data-f="titolo" value="${esc(r.titolo)}" placeholder="Titolo del passo" aria-label="Titolo del passo">
+      <span class="smv"><button data-cz="upfase" data-id="${m.id}" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="downfase" data-id="${m.id}" data-j="${j}" ${j === sc.length - 1 ? 'disabled' : ''} aria-label="Sposta giù">↓</button><button class="x" data-cz="delfase" data-id="${m.id}" data-j="${j}" aria-label="Elimina passo">✕</button></span>
+      <textarea rows="2" data-sc="${m.id}" data-j="${j}" data-f="cosa" placeholder="Cosa si fa in questo passo, in modo specifico" aria-label="Cosa si fa in questo passo">${esc(r.cosa)}</textarea></div>`).join('')}</div>
+      <div class="row" style="align-items:center;gap:12px"><button class="btn alt sm" data-cz="addfase" data-id="${m.id}">+ passo</button><span class="note" data-sctot="${m.id}" style="margin:0"></span></div></div>`;
+  }
   function momHtml(m, i, tl, can) {
-    const sc = Array.isArray(m.scaletta) ? m.scaletta : [];
     const fld = (k, label, ph, rows = 2) => `<div class="fld"><label>${label}</label><textarea rows="${rows}" data-t="momenti" data-id="${m.id}" data-k="${k}" placeholder="${ph || ''}">${esc(m[k])}</textarea></div>`;
     const inp = (k, label, type = 'text', extra = '') => `<div class="fld"><label>${label}</label><input type="${type}" data-t="momenti" data-id="${m.id}" data-k="${k}" ${extra} value="${esc(k === 'ora_fissa' ? (m[k] || '').slice(0, 5) : m[k])}"></div>`;
+    const somma = sumSc(m) > 0;
     return `<details class="mom" data-mom="${m.id}" ${Z.open.has(m.id) ? 'open' : ''}><summary><span class="n">${i + 1}</span><b data-ttl="${m.id}">${esc(m.titolo)}</b><span class="when" data-when="${m.id}"></span>
-      <span class="mv"><button data-cz="up" data-id="${m.id}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${i === Z.mom.length - 1 ? 'disabled' : ''} aria-label="Sposta giù">↓</button></span></summary>
-      <div class="mbody form">
-      <div class="row" style="gap:12px">${inp('titolo', 'Titolo del momento')}${inp('durata_min', 'Durata (minuti)', 'number', 'min="5" step="5" style="max-width:120px"')}${inp('ora_fissa', 'Ora fissa <small>· solo se non può slittare</small>', 'time')}${inp('affidato_a', 'Chi lo conduce')}</div>
-      ${fld('cosa_si_fa', 'Cosa si fa', 'In due frasi: cosa fanno i ragazzi in questo momento.', 3)}
-      <div class="fld"><label>Scaletta</label><div class="list" style="gap:8px">${sc.map((s, j) => `<div class="srow"><input data-sc="${m.id}" data-j="${j}" data-f="fase" value="${esc(s.fase)}" aria-label="Fase" style="max-width:150px"><textarea rows="2" data-sc="${m.id}" data-j="${j}" data-f="testo" placeholder="Cosa succede in questa fase" aria-label="Testo della fase">${esc(s.testo)}</textarea><button class="x" data-cz="delfase" data-id="${m.id}" data-j="${j}" aria-label="Elimina fase">✕</button></div>`).join('')}</div><button class="btn alt sm" style="align-self:flex-start" data-cz="addfase" data-id="${m.id}">+ fase</button></div>
-      <div><button class="btn alt sm" data-cz="delmom" data-id="${m.id}" style="color:var(--coral)">Elimina questo momento</button></div></div></details>`;
+      ${can ? `<span class="mv"><button data-cz="up" data-id="${m.id}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${i === Z.mom.length - 1 ? 'disabled' : ''} aria-label="Sposta giù">↓</button></span>` : ''}</summary>
+      <fieldset class="mbody form" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>
+      <div class="row" style="gap:12px">${inp('titolo', 'Titolo del momento')}${inp('durata_min', 'Durata (minuti)' + (somma ? ' <small>· somma della scaletta</small>' : ''), 'number', `min="5" step="5" style="max-width:120px" ${somma ? 'readonly' : ''}`)}${inp('ora_fissa', 'Ora fissa <small>· solo se non può slittare</small>', 'time')}${inp('affidato_a', 'Chi lo conduce')}</div>
+      ${tipoHtml(m)}
+      ${fld('cosa_si_fa', 'Cosa si fa <small>· in generale</small>', 'In due frasi: cosa fanno i ragazzi in questo momento. Il dettaglio sta nella scaletta qui sotto.', 3)}
+      ${scalettaHtml(m)}
+      ${can ? `<div><button class="btn alt sm" data-cz="delmom" data-id="${m.id}" style="color:var(--coral)">Elimina questo momento</button></div>` : ''}</fieldset></details>`;
   }
   function totaliHtml() {
     const g = {};
@@ -124,6 +151,13 @@ export function createCorso({ sb, esc, toast }) {
   function refreshDerived() {
     const tl = timeline();
     tl.forEach((t) => { const e = document.querySelector(`[data-when="${t.id}"]`); if (e) { e.textContent = `${hhmm(t.start)}–${hhmm(t.end)}`; e.style.color = t.conflitto ? 'var(--coral)' : ''; e.title = t.warn || ''; } });
+    Z.mom.forEach((m) => {
+      const t0 = tl.find((x) => x.id === m.id); const sum = sumSc(m);
+      const du = document.querySelector(`[data-t="momenti"][data-id="${m.id}"][data-k="durata_min"]`); if (du) { if (sum > 0) { du.value = sum; du.readOnly = true; } else du.readOnly = false; }
+      let c = t0 ? t0.start : null;
+      (m.scaletta || []).forEach((r, j) => { const e3 = document.querySelector(`[data-sct="${m.id}|${j}"]`); if (e3) e3.textContent = c != null ? hhmm(c) : ''; if (c != null) c += Number(r.dur) || 0; });
+      const tot = document.querySelector(`[data-sctot="${m.id}"]`); if (tot) tot.textContent = sum > 0 ? `Il momento dura ${durFmt(sum)}${t0 ? ` · ${hhmm(t0.start)}–${hhmm(t0.end)}` : ''}` : '';
+    });
     const tt = document.getElementById('cztable'); if (tt) tt.innerHTML = Z.mom.length ? tableHtml(tl) : '<span class="note">Quando aggiungi i momenti, qui compare il time table della giornata.</span>';
     const tot = Z.mom.reduce((s, m) => s + (m.durata_min || 0), 0);
     const e = document.getElementById('czdur'); if (e) e.textContent = durFmt(tot);
@@ -153,8 +187,8 @@ export function createCorso({ sb, esc, toast }) {
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Il time table del corso</h2><p class="note" style="margin:0">Si compone da solo mentre aggiungi i momenti, dentro gli orari fissi. In rosso quello che non li rispetta.</p><div id="cztable"></div></section>
     <div class="list" id="czlist" style="gap:12px">${Z.mom.map((m, k) => momHtml(m, k, tl, can)).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun momento ancora. Parti da quello di apertura: aggiungilo qui sotto e trascinalo (con le frecce) nell\'ordine giusto.</span></div>'}</div>
     ${can ? '<div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addmom">+ Aggiungi un momento</button><span class="save czsave"></span></div>' : ''}
-    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app.</p><div class="mats">${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</div>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
-    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Piano B, sicurezza e benessere</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso e per tutte le istanze, non momento per momento.</p>${quadroHtml()}</section>
+    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app.</p><fieldset class="mats" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</fieldset>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
+    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Piano B, sicurezza e benessere</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso e per tutte le istanze, non momento per momento.</p><fieldset style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${quadroHtml()}</fieldset></section>
     <section class="panel"><h2 class="h2" style="margin-bottom:6px">Materiali: i totali per tutto il campo</h2><p class="note" style="margin:0 0 12px">Riutilizzabile = serve una volta per istanza. Monouso, di recupero e il resto si rinnovano ogni giorno (${i.giorni}).</p><div class="totals" id="cztot"></div></section>`;
     return html;
   }
@@ -196,7 +230,12 @@ export function createCorso({ sb, esc, toast }) {
     document.addEventListener('input', (e) => {
       const t = e.target;
       if (t.id === 'dstart') { try { localStorage.setItem('at_dstart', t.value); } catch { /* ok */ } refreshDerived(); return; }
-      if (t.dataset?.sc) { const m = Z.mom.find((x) => x.id === t.dataset.sc); m.scaletta[+t.dataset.j][t.dataset.f] = t.value; patch('momenti', m.id, { scaletta: m.scaletta }); return; }
+      if (t.dataset?.tipo) { const m = Z.mom.find((x) => x.id === t.dataset.tipo); const v = t.value; const al = document.querySelector(`[data-alt="${m.id}"]`);
+        if (v === '__altro') { Z.altro.add(m.id); if (TIPI_FLAT.includes(m.tipo_attivita)) { m.tipo_attivita = ''; patch('momenti', m.id, { tipo_attivita: null }); if (al) al.value = ''; } if (al) { al.style.display = ''; al.focus(); } }
+        else { Z.altro.delete(m.id); m.tipo_attivita = v || null; patch('momenti', m.id, { tipo_attivita: v || null }); if (al) { al.style.display = 'none'; al.value = ''; } }
+        return; }
+      if (t.dataset?.sc) { const m = Z.mom.find((x) => x.id === t.dataset.sc); const f = t.dataset.f; const r = m.scaletta[+t.dataset.j];
+        r[f] = f === 'dur' ? Math.max(0, parseInt(t.value, 10) || 0) : t.value; syncDur(m); patch('momenti', m.id, { scaletta: m.scaletta }); refreshDerived(); return; }
       const tb = t.dataset?.t; if (!tb) return;
       const id = t.dataset.id; const k = t.dataset.k;
       const rows = tb === 'momenti' ? Z.mom : tb === 'materiali' ? Z.mat : tb === 'corso_quadro' ? [Z.q] : Z.capi; const r = rows.find((x) => String(x.id) === String(id)); if (!r) return;
@@ -222,8 +261,15 @@ export function createCorso({ sb, esc, toast }) {
         if (a === 'up' || a === 'down') { e.preventDefault(); Z.open.add(id); if (await reorder(id, a === 'up' ? -1 : 1)) await rerender(); }
         if (a === 'addmat') { const { error } = await sb.from('materiali').insert({ corso: Z.code, nome: '', quantita: 1, monouso: true }); if (error) throw error; await rerender(); }
         if (a === 'delmat') { const { error } = await sb.from('materiali').delete().eq('id', id); if (error) throw error; await rerender(); }
-        if (a === 'addfase') { const m = Z.mom.find((x) => x.id === id); m.scaletta = [...(m.scaletta || []), { fase: 'Nuova fase', testo: '' }]; await sb.from('momenti').update({ scaletta: m.scaletta }).eq('id', id); await rerender(); }
-        if (a === 'delfase') { const m = Z.mom.find((x) => x.id === id); m.scaletta.splice(+b.dataset.j, 1); await sb.from('momenti').update({ scaletta: m.scaletta }).eq('id', id); await rerender(); }
+        if (['addfase', 'delfase', 'upfase', 'downfase'].includes(a)) {
+          const m = Z.mom.find((x) => x.id === id); const j = +b.dataset.j; const A = [...(m.scaletta || [])];
+          if (a === 'addfase') A.push({ titolo: '', dur: 15, cosa: '' });
+          if (a === 'delfase') A.splice(j, 1);
+          if (a === 'upfase' && j > 0) [A[j - 1], A[j]] = [A[j], A[j - 1]];
+          if (a === 'downfase' && j < A.length - 1) [A[j + 1], A[j]] = [A[j], A[j + 1]];
+          m.scaletta = A; const body = { scaletta: A }; const t = sumSc(m); if (t > 0) { m.durata_min = t; body.durata_min = t; }
+          const { error } = await sb.from('momenti').update(body).eq('id', id); if (error) throw error; Z.open.add(id); await rerender();
+        }
         if (a === 'sit') { const v = b.dataset.v; const s = Z.q.piano_b_situazioni || []; Z.q.piano_b_situazioni = s.includes(v) ? s.filter((x) => x !== v) : [...s, v]; b.classList.toggle('on'); b.setAttribute('aria-pressed', Z.q.piano_b_situazioni.includes(v)); patch('corso_quadro', Z.q.id, { piano_b_situazioni: Z.q.piano_b_situazioni }); }
         if (a === 'addcapo') { const { error } = await sb.from('capi_corso').insert({ corso: Z.code }); if (error) throw error; await rerender(); }
         if (a === 'delcapo') { if (!confirm('Togliere questa persona dall\'elenco?')) return; const { error } = await sb.from('capi_corso').delete().eq('id', id); if (error) throw error; await rerender(); }

@@ -411,3 +411,10 @@ dialog.spdlg::backdrop{background:rgba(5,8,25,.72)}
 .fh summary::before{content:'ⓘ ';}
 .fh div{margin-top:6px;color:var(--soft);line-height:1.5}
 .fh em{color:var(--muted)}
+
+.srow2{display:grid;grid-template-columns:46px 88px minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:10px;border:1px solid rgba(255,255,255,.14);border-radius:10px}
+.srow2 textarea{grid-column:2/-1}
+.srow2 .sct{font-weight:800;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted,#aab)}
+.srow2 .smv{display:inline-flex;gap:4px}
+.srow2 .smv button{min-width:34px;min-height:34px}
+@media(max-width:640px){.srow2{grid-template-columns:44px 84px minmax(0,1fr)}.srow2 .smv{grid-column:1/-1;justify-self:end}.srow2 textarea{grid-column:1/-1}}
