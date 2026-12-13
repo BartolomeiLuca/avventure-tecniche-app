@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131218';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131218';
-import { createCorso } from './corso.js?v=202612131218';
-import { createDoc } from './doc.js?v=202612131218';
-import { createPO } from './po.js?v=202612131218';
-import { createBudget } from './budget.js?v=202612131218';
-import { createEquipaggio } from './equipaggio.js?v=202612131218';
-import { createNumeri } from './numeri.js?v=202612131218';
-import { createSpunti } from './spunti.js?v=202612131218';
-import { createDomande } from './domande.js?v=202612131218';
+import { createClient } from './supabase.js?v=202612131230';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131230';
+import { createCorso } from './corso.js?v=202612131230';
+import { createDoc } from './doc.js?v=202612131230';
+import { createPO } from './po.js?v=202612131230';
+import { createBudget } from './budget.js?v=202612131230';
+import { createEquipaggio } from './equipaggio.js?v=202612131230';
+import { createNumeri } from './numeri.js?v=202612131230';
+import { createSpunti } from './spunti.js?v=202612131230';
+import { createDomande } from './domande.js?v=202612131230';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -119,10 +119,10 @@ const timbriOf = (d) => Object.values(d?.timbri || {}).filter((v) => v === true)
 async function derivaTimbri() {
   const code = myCourse(); if (!code) return;
   if (S.schedaCorso !== code) await loadScheda(code);
-  const [a, m, mt, z] = await Promise.all([sb.from('capi_corso').select('stato').eq('corso', code), sb.from('momenti').select('piano_b_situazioni').eq('corso', code), sb.from('materiali').select('id').eq('corso', code), sb.from('corsi').select('capi_corso').eq('codice', code).single()]);
-  if (a.error || m.error || mt.error || z.error) return;
+  const [a, m, mt, z, q] = await Promise.all([sb.from('capi_corso').select('stato').eq('corso', code), sb.from('momenti').select('id').eq('corso', code), sb.from('materiali').select('id').eq('corso', code), sb.from('corsi').select('capi_corso').eq('codice', code).single(), sb.from('corso_quadro').select('piano_b_situazioni').eq('corso', code).maybeSingle()]);
+  if (a.error || m.error || mt.error || z.error || q.error) return;
   const tot = z.data?.capi_corso || 6; const mom = m.data || [];
-  const nuovo = { squadra: (a.data || []).filter((x) => x.stato === 'Ci sta').length >= tot, giornata: mom.length > 0, materiali: (mt.data || []).length > 0, pianob: mom.length > 0 && mom.every((x) => (x.piano_b_situazioni || []).length > 0) };
+  const nuovo = { squadra: (a.data || []).filter((x) => x.stato === 'Ci sta').length >= tot, giornata: mom.length > 0, materiali: (mt.data || []).length > 0, pianob: (q.data?.piano_b_situazioni || []).length > 0 };
   const cur = S.scheda.dati?.timbri || {};
   if (Object.entries(nuovo).some(([k, v]) => !!cur[k] !== v)) { await saveScheda({ timbri: { ...cur, ...nuovo } }, true); const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; }
 }
