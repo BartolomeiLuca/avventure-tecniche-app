@@ -460,7 +460,7 @@ details.riu>summary .chev{font-style:normal;color:var(--muted);transition:transf
 details.riu[open]>summary .chev{transform:rotate(180deg)}
 details.riu>summary:focus-visible{outline:2px solid var(--amber);outline-offset:6px;border-radius:8px}
 .ttw{overflow-x:auto;margin-top:12px}
-.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+table.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
 .tt th{text-align:left;font-size:10px;letter-spacing:.1em;font-weight:800;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
 .tt td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tt tbody tr:not(.ttg):hover td{background:rgba(255,255,255,.04)}

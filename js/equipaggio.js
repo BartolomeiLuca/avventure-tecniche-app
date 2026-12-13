@@ -52,7 +52,7 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
     const items = GEMELLI.map(([a, b, t]) => { const x = by(a); const y = by(b); if (!x && !y) return '';
       const p = (r, code) => `<div><b>${code}</b> ${r ? esc(nomeC(r)) : '<span class="note">ancora libero</span>'}</div>`;
       return `<div class="item"><div><b>${t}</b><small>Erranti e Avamposto lavorano sulla stessa tecnica</small></div><div class="row" style="gap:22px;font-size:14px">${p(x, a)}${p(y, b)}</div></div>`; }).join('');
-    return items ? `<section class="panel"><h2 class="h2" style="margin-bottom:6px">Corsi gemelli: parlatevi</h2><p class="note" style="margin:0 0 12px">Stessa tecnica in due ambiti. Mettetevi d'accordo su prove, materiali e livello, così il ragazzo che li fa entrambi non ripete la stessa cosa.</p><div class="list">${items}</div></section>` : '';
+    return items ? `<section class="panel"><h2 class="h2" style="margin-bottom:6px">Corsi gemelli: parlatevi</h2><p class="note" style="margin:0 0 12px">Stessa tecnica in due contesti. Mettetevi d'accordo su prove, materiali e livello, così il ragazzo che li fa entrambi non ripete la stessa cosa.</p><div class="list">${items}</div></section>` : '';
   }
 
   function view() {

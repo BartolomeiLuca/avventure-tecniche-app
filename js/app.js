@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131704';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131704';
-import { createCorso } from './corso.js?v=202612131704';
-import { createDoc } from './doc.js?v=202612131704';
-import { createPO } from './po.js?v=202612131704';
-import { createBudget } from './budget.js?v=202612131704';
-import { createEquipaggio } from './equipaggio.js?v=202612131704';
-import { createNumeri } from './numeri.js?v=202612131704';
-import { createSpunti } from './spunti.js?v=202612131704';
-import { createDomande } from './domande.js?v=202612131704';
+import { createClient } from './supabase.js?v=202612131726';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131726';
+import { createCorso } from './corso.js?v=202612131726';
+import { createDoc } from './doc.js?v=202612131726';
+import { createPO } from './po.js?v=202612131726';
+import { createBudget } from './budget.js?v=202612131726';
+import { createEquipaggio } from './equipaggio.js?v=202612131726';
+import { createNumeri } from './numeri.js?v=202612131726';
+import { createSpunti } from './spunti.js?v=202612131726';
+import { createDomande } from './domande.js?v=202612131726';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -200,7 +200,7 @@ const DESC_R = {
   corso: 'Il corso scelto: momenti, time table, attività, materiali e Piano B. Scegli il corso dal menu qui sotto.',
   capi: 'La squadra dei Capi Corso del corso scelto.',
   budget: 'Il tetto del corso scelto e la spesa prevista, calcolata dai materiali del Maestro.',
-  domande: 'Le domande dei Maestri: rispondi, oppure giràle ai Responsabili AT.',
+  domande: 'Le domande dei Maestri: rispondi, oppure girale ai Responsabili AT.',
   cruscotto: 'Le consegne da leggere, i corsi uno per uno e dove serve una spinta.',
 };
 function header(route) {

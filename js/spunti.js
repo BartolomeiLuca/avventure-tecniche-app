@@ -80,7 +80,7 @@ export function createSpunti({ sb, esc }) {
     return `<div><div class="kicker">Prima di scrivere il programma</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Spunti per <span class="amber">progettare il corso</span></h1><p class="note" style="font-size:15px;max-width:640px;margin-top:10px">Regole brevi, da leggere in due minuti. Non sono un esame: sono quello che fa la differenza tra un corso che i ragazzi subiscono e uno che fanno loro.</p></div>
     ${grp('req', 'I 6 requisiti educativi', 'Ogni corso deve averli. Per ognuno: cosa significa, come si fa, come ti accorgi che manca, cosa fare.')}
     ${grp('mestiere', 'Il mestiere', 'Come costruire un’attività, perché la tecnica educa, come stare davanti ai ragazzi.')}
-    ${grp('erranti', 'Per gli Erranti', 'Idee dal GdL per i corsi che lavorano nel sottocampo.')}`;
+    ${grp('erranti', 'Per gli Erranti', 'Idee per i corsi che lavorano nel sottocampo.')}`;
   }
 
   /* finestra */
