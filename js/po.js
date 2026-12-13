@@ -110,7 +110,7 @@ export function createPO({ sb, esc, me }) {
     <div class="po-bar"><input id="po-q" type="search" placeholder="Cerca una specialità o una parola nelle prove…" value="${esc(F.q)}" autocomplete="off">
     <div class="po-f" id="po-f">${AREE.map(([a, col]) => `<button type="button" data-poarea="${esc(a)}" class="${F.area === a ? 'on' : ''}" style="--ac:${col}">${esc(a)}</button>`).join('')}</div>
     <div class="po-f" id="po-f2"><button type="button" data-potipo="verde" class="${F.tipo === 'verde' ? 'on' : ''}" style="--ac:#6bbf59">Verdi</button><button type="button" data-potipo="gialla" class="${F.tipo === 'gialla' ? 'on' : ''}" style="--ac:#f1d83a">Gialle</button></div>
-    <div class="po-f" id="po-f3">${[...(ruolo() === 'maestro' || ruolo() === 'ambito' ? [['mie', ruolo() === 'maestro' ? 'Le mie' : 'Del mio ambito']] : []), ['cn27', 'Tutte quelle di CN27'], ['tutte', 'Tutte le specialità']].map(([k, t]) => `<button type="button" data-poscope="${k}" class="${scopeNow() === k ? 'on' : ''}" style="--ac:var(--ink)">${t}</button>`).join('')}</div></div>
+    <div class="po-f" id="po-f3">${[...(ruolo() === 'maestro' || ruolo() === 'ambito' ? [['mie', ruolo() === 'maestro' ? 'Le mie' : 'Del mio contesto']] : []), ['cn27', 'Tutte quelle di CN27'], ['tutte', 'Tutte le specialità']].map(([k, t]) => `<button type="button" data-poscope="${k}" class="${scopeNow() === k ? 'on' : ''}" style="--ac:var(--ink)">${t}</button>`).join('')}</div></div>
     <div id="po-list">${list()}</div>`;
   }
 
