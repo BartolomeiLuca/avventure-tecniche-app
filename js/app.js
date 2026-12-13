@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131630';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131630';
-import { createCorso } from './corso.js?v=202612131630';
-import { createDoc } from './doc.js?v=202612131630';
-import { createPO } from './po.js?v=202612131630';
-import { createBudget } from './budget.js?v=202612131630';
-import { createEquipaggio } from './equipaggio.js?v=202612131630';
-import { createNumeri } from './numeri.js?v=202612131630';
-import { createSpunti } from './spunti.js?v=202612131630';
-import { createDomande } from './domande.js?v=202612131630';
+import { createClient } from './supabase.js?v=202612131638';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131638';
+import { createCorso } from './corso.js?v=202612131638';
+import { createDoc } from './doc.js?v=202612131638';
+import { createPO } from './po.js?v=202612131638';
+import { createBudget } from './budget.js?v=202612131638';
+import { createEquipaggio } from './equipaggio.js?v=202612131638';
+import { createNumeri } from './numeri.js?v=202612131638';
+import { createSpunti } from './spunti.js?v=202612131638';
+import { createDomande } from './domande.js?v=202612131638';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -418,7 +418,7 @@ function refreshScheda() {
 }
 
 const GUIDE = {
-  riunioni: ['guida-riunioni', 'Come condurre le riunioni', 'Chi partecipa, correzione fraterna, appunti, dopo marzo'],
+  riunioni: ['guida-riunioni', 'Come condurre le riunioni', 'Chi partecipa, correzione fraterna, appunti, dopo le OdP'],
   calendario: ['guida-calendario', 'Consegne, soglie e fasi', 'Cosa consegnare e quando è pronta'],
   scheda: ['guida-scheda', 'Come si compila l\'abstract e la scheda completa', 'Cosa scrivere, fac-simile, app del catalogo'],
   numeri: ['guida-numeri', 'I numeri del campo', 'Istanze, staff, rapporto 1:7'],
@@ -428,9 +428,15 @@ const GUIDE = {
 const gb = (r) => (GUIDE[r] ? DOC.block(...GUIDE[r]) : '');
 
 function viewRiunioni() {
-  return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le cinque <span class="amber">riunioni</span></h1></div><div class="list" style="gap:18px">${S.ri.map((r) => `<section class="panel" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2 class="h2">${esc(r.titolo)}</h2><span class="pill" style="background:var(--amber);color:#0b1026">${esc(r.verso || '')}</span></div>
+  const LAB = { apertura: 'APERTURA', odg: 'LAVORO', intermedia: 'ATTIVITÀ INTERMEDIA', chiusura: 'CHIUSURA' };
+  const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  const riga = (r) => { let t = 0; return r.riunione_attivita.map((a) => { const d = a.durata_min || 10; const da = t; t += d;
+    const steps = (a.come || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    return `<div class="sc ${a.tipo || ''}"><div class="sct"><b>${hm(da)}</b><small>${d}'</small></div><div class="scb"><small class="tg">${LAB[a.tipo] || ''}</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:13px">${esc(a.testo)}</span>${steps.length ? `<ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}${a.esce ? `<p class="note" style="margin:0;font-size:13px"><b>Ne esce:</b> ${esc(a.esce)}</p>` : ''}</div></div>`; }).join(''); };
+  const tot = (r) => r.riunione_attivita.reduce((x, a) => x + (a.durata_min || 10), 0);
+  return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le cinque <span class="amber">riunioni</span></h1><p class="note" style="margin:10px 0 0;max-width:640px">Ogni riunione dura circa 2 ore e ha una scaletta consigliata: ordine, tempi e passi. Le riunioni non hanno una data, le scadenze sì: sono nel calendario.</p></div><div class="list" style="gap:18px">${S.ri.map((r) => `<section class="panel" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2 class="h2">${esc(r.titolo)}</h2><span class="pill" style="background:var(--amber);color:#0b1026">${esc(r.verso || '')}</span></div>
   <p class="note" style="font-size:14px;margin:0"><b>Obiettivo.</b> ${esc(r.obiettivo)}</p><p class="note" style="margin:0"><b>Cosa deve uscirne.</b> ${esc(r.attesi)}</p>${r.se_non_succede ? `<p class="note" style="margin:0"><b>Se non succede.</b> ${esc(r.se_non_succede)}</p>` : ''}
-  <div class="attivita">${r.riunione_attivita.map((a) => `<div><small>${(a.tipo || '').toUpperCase()}${a.durata_min ? ' · ' + a.durata_min + "'" : ''}</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:12px">${esc(a.testo)}</span></div>`).join('')}</div></section>`).join('')}</div>`;
+  <div class="kicker" style="color:var(--muted);margin-top:4px">La scaletta consigliata · ${tot(r)} minuti</div><div class="scal">${riga(r)}</div></section>`).join('')}</div>`;
 }
 
 function viewCalendario() {
