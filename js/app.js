@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131728';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131728';
-import { createCorso } from './corso.js?v=202612131728';
-import { createDoc } from './doc.js?v=202612131728';
-import { createPO } from './po.js?v=202612131728';
-import { createBudget } from './budget.js?v=202612131728';
-import { createEquipaggio } from './equipaggio.js?v=202612131728';
-import { createNumeri } from './numeri.js?v=202612131728';
-import { createSpunti } from './spunti.js?v=202612131728';
-import { createDomande } from './domande.js?v=202612131728';
+import { createClient } from './supabase.js?v=202612131739';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131739';
+import { createCorso } from './corso.js?v=202612131739';
+import { createDoc } from './doc.js?v=202612131739';
+import { createPO } from './po.js?v=202612131739';
+import { createBudget } from './budget.js?v=202612131739';
+import { createEquipaggio } from './equipaggio.js?v=202612131739';
+import { createNumeri } from './numeri.js?v=202612131739';
+import { createSpunti } from './spunti.js?v=202612131739';
+import { createDomande } from './domande.js?v=202612131739';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -507,15 +507,14 @@ async function viewCruscotto() {
   const maestroDi = (code) => { const m = profili.find((x) => x.ruolo === 'maestro' && x.approvato && x.corso === code); return m ? `${m.nome || ''} ${m.cognome || ''}`.trim() : ''; };
   const spesaTot = arc.reduce((x, c) => x + (bg.per[c.codice] || 0), 0); const tettoTot = arc.reduce((x, c) => x + (bg.tetti[c.codice] || 0), 0);
   const riga = (c, col) => { const t = bg.tetti[c.codice]; const pv = bg.per[c.codice] || 0; const over = t != null && pv > t; const m = maestroDi(c.codice);
-    const ab = c.stato === 'fatto' ? '<span class="pillst ttp" style="color:var(--mint);border-color:var(--mint)">CONSEGNATO</span>' : c.stato === 'corso' ? '<span class="pillst ttp" style="color:var(--amber);border-color:var(--amber)">IN CORSO</span>' : '<span class="muted">—</span>';
-    return `<tr><td><a href="#/corso" data-act="vaicorso" data-c="${c.codice}" class="ttc"><b style="color:${col}">${c.codice}</b> ${esc(c.nome)}</a></td><td>${m ? esc(m) : '<span class="muted">senza Maestro</span>'}</td><td>${ab}</td>
-      <td><span class="sq">${Array.from({ length: 6 }, (_, j) => `<i style="${j < c.timbri ? `background:${col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></td>
-      <td>${capiOkC[c.codice] || 0}/${capiTotC[c.codice] || 0}</td><td>${nMom[c.codice] || 0}</td><td style="${over ? 'color:var(--coral);font-weight:800' : ''}">${BD.fmtE(pv)}<span class="muted"> / ${t != null ? BD.fmtE(t) : '—'}</span></td>
-      <td>${pbOk.has(c.codice) ? '✓' : '<span class="muted">—</span>'}</td><td class="muted">${eta(ult[c.codice])}</td>
-      <td class="ttl"><a href="#/scheda?c=${c.codice}">Abstract</a> · <a href="#/budget" data-act="vaibudget" data-c="${c.codice}">Budget</a></td></tr>`; };
-  const tutti = `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Tutti i corsi</h2><span class="muted" style="font-size:13px;font-weight:700">Spesa prevista ${BD.fmtE(spesaTot)} su ${BD.fmtE(tettoTot)} di tetto · clicca un corso per aprirlo</span></div>
-    <div class="ttw"><table class="tt"><thead><tr><th>Corso</th><th>Maestro</th><th>Abstract</th><th>Approdi</th><th>Capi</th><th>Momenti</th><th>Spesa / tetto</th><th>Piano B</th><th>Ultima modifica</th><th></th></tr></thead>
-    ${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<tbody><tr class="ttg"><td colspan="10" style="color:${i.col}">${i.nome.toUpperCase()}</td></tr>${S.arc.filter((c) => c.ambito === i.k).map((c) => riga(c, i.col)).join('')}</tbody>`).join('')}</table></div></section>`;
+    const ab = c.stato === 'fatto' ? '<b style="color:var(--mint)">Consegnato</b>' : c.stato === 'corso' ? '<b style="color:var(--amber)">In corso</b>' : '<span class="muted">Non iniziato</span>';
+    const nm = nMom[c.codice] || 0; const ct = capiTotC[c.codice] || 0; const co_ = capiOkC[c.codice] || 0;
+    const cel = (l, v) => `<div><small>${l}</small><span>${v}</span></div>`;
+    return `<div class="czr"><div class="czt"><a href="#/corso" data-act="vaicorso" data-c="${c.codice}" class="ttc"><b style="color:${col}">${c.codice}</b> ${esc(c.nome)}</a><span class="czm">${m ? esc(m) : '<span class="muted">senza Maestro</span>'}</span><span class="ttl"><a href="#/scheda?c=${c.codice}">Abstract</a> · <a href="#/budget" data-act="vaibudget" data-c="${c.codice}">Budget</a></span></div>
+      <div class="czg">${cel('Abstract', ab)}${cel('Consegne fatte', `<span class="sq">${Array.from({ length: 6 }, (_, j) => `<i style="${j < c.timbri ? `background:${col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span> ${c.timbri} su 6`)}${cel('Capi Corso trovati', `${co_} su ${ct}`)}${cel('Giornata scritta', nm ? `${nm} ${nm === 1 ? 'momento' : 'momenti'}` : '<span class="muted">vuota</span>')}${cel('Budget', `<span style="${over ? 'color:var(--coral);font-weight:800' : ''}">${BD.fmtE(pv)} su ${t != null ? BD.fmtE(t) : '—'}</span>`)}${cel('Piano B', pbOk.has(c.codice) ? 'scritto' : '<span class="muted">manca</span>')}${cel('Aggiornato', `<span class="muted">${eta(ult[c.codice])}</span>`)}</div></div>`; };
+  const tutti = `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Tutti i corsi</h2><span class="muted" style="font-size:13px;font-weight:700">Budget previsto ${BD.fmtE(spesaTot)} su ${BD.fmtE(tettoTot)} di tetto</span></div>
+    <p class="note" style="margin:6px 0 4px">Clicca il nome di un corso per aprirlo. «Consegne fatte» sono le 6 tappe del percorso, dall'abstract al congelamento; «Giornata scritta» conta i momenti inseriti nel programma del corso.</p>
+    ${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<div class="czl"><h3 style="color:${i.col}">${i.nome.toUpperCase()}</h3>${S.arc.filter((c) => c.ambito === i.k).map((c) => riga(c, i.col)).join('')}</div>`).join('')}</section>`;
   return `<div><div class="kicker">${sup ? `Il tuo contesto · ${esc(S.profilo.ambito || '')}` : 'Torre di controllo'}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
   <section class="kpis">${kp.map(([n, v, t, c]) => `<div class="panel kpi"><small>${n}</small><b style="color:${c}">${v}<span style="font-size:20px;color:#7f88bf"> /${t}</span></b><div class="bar" style="height:8px"><i style="width:${v / t * 100}%;background:${c}"></i></div></div>`).join('')}</section>
   ${consegneBox(arc, mine)}

@@ -470,3 +470,16 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
 .tt .ttl{white-space:nowrap}.tt .ttl a{color:var(--mint);font-weight:800}
 .tt .sq{display:inline-flex;gap:3px}.tt .sq i{width:10px;height:10px;border-radius:3px;display:block}
 .ttp.pillst{font-size:10px;font-weight:800;letter-spacing:.08em;border:1px solid;border-radius:99px;padding:2px 8px;white-space:nowrap}
+
+/* cruscotto: elenco corsi a schede, senza scorrimento orizzontale */
+.czl{margin-top:18px}.czl h3{font-family:var(--display);font-size:13px;letter-spacing:.14em;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--line2)}
+.czr{padding:12px 0;border-bottom:1px solid var(--line)}
+.czt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.czt .ttc{font-size:16px;font-weight:800;color:var(--text,#fff);text-decoration:none}.czt .ttc:hover{text-decoration:underline}
+.czm{flex:1 1 140px;font-size:14px;font-weight:700;color:#c9cffb}
+.czt .ttl{font-size:13px;font-weight:800;white-space:nowrap}.czt .ttl a{color:var(--mint)}
+.czg{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px 14px;margin-top:10px}
+.czg small{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.czg span,.czg b{font-size:13px;font-weight:700}
+.czg .sq{display:inline-flex;gap:3px;vertical-align:-1px;margin-right:4px}
+.czg .sq i{width:10px;height:10px;border-radius:3px;display:block}
