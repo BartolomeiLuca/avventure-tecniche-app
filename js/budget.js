@@ -56,7 +56,7 @@ export function createBudget({ sb, esc, toast }) {
     return `${selector}<div><div class="kicker">Il tetto</div><h1 class="display h1" style="font-size:clamp(28px,3.6vw,40px);margin-top:10px">Il budget di ${esc(nome)}</h1></div>
     <section class="panel">${quadro}</section>
     <section class="panel" id="bdspese"><h2 class="h2" style="font-size:20px;margin-bottom:10px">Dove va la spesa prevista</h2><div id="bdbody">${speseHtml()}</div></section>
-    <details class="panel bdcopre"><summary><h2 class="h2" style="font-size:18px;display:inline">Cosa copre il tetto</h2></summary><div class="bdcols" style="margin-top:12px"><div><h3 class="h3">Incluso</h3>${li(b?.incluso || [])}</div><div><h3 class="h3">Escluso</h3>${li(b?.escluso || [])}</div></div></details>`;
+    <details class="panel bdcopre"><summary><h2 class="h2" style="font-size:18px;display:inline">Cosa copre il tetto</h2></summary><div class="bdcols" style="margin-top:12px"><div><h3 class="h3">Incluso</h3>${li(b?.incluso || [])}</div>${(b?.escluso || []).length ? `<div><h3 class="h3">Escluso</h3>${li(b.escluso)}</div>` : ''}</div></details>`;
   }
 
   /* spesa prevista e tetto di ogni corso, per il cruscotto */
