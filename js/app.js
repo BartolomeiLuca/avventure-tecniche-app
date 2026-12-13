@@ -32,7 +32,7 @@ const ISLE = [
 const AMB = Object.fromEntries(ISLE.map((i) => [i.k, i]));
 const STAMPS = [
   ['squadra', 'Squadra', 'Capi Corso', true],
-  ['scheda', 'Scheda', 'Parte App', false], ['po', 'PO', 'Prova scelta', false], ['giornata', 'Giornata', 'Momenti', true],
+  ['scheda', 'Scheda', 'Abstract', false], ['po', 'PO', 'Prova scelta', false], ['giornata', 'Giornata', 'Momenti', true],
   ['materiali', 'Materiali', 'Quantità', true], ['pianob', 'Piano B', 'Sicurezza', true],
 ];
 const LABELS = ['acqua', 'fuoco', 'costruire', 'cura', 'racconto', 'natura', 'squadra', 'fatica', 'impegno per gli altri', 'scoperta'];
@@ -154,7 +154,7 @@ const DESC = {
   vademecum: 'Cosa fare e a chi chiedere, per situazione. Il dettaglio sta nelle pagine dell\'app.',
   spunti: 'Idee e provocazioni per progettare il corso. Prendi quello che ti serve.',
   po: 'Le specialità della Progressione Personale e le prove che i corsi possono agganciare.',
-  scheda: "La vetrina del tuo corso nell'App: quello che i ragazzi leggeranno quando sceglieranno. Scrivi a sinistra, la carta si costruisce a destra.",
+  scheda: "L'abstract del tuo corso nell'app: quello che i ragazzi leggeranno quando sceglieranno. Scrivi a sinistra, la carta si costruisce a destra.",
   corso: 'Il corso vero, momento per momento: la giornata, i materiali, le quantità. È qui che progetti.',
   capi: 'La squadra dei Capi Corso: chi hai in mente, a che punto sei, con che competenze.',
   budget: 'Quanto puoi spendere per il tuo corso e come stai andando. Annota ogni acquisto, previsto o già pagato.',
@@ -171,7 +171,7 @@ function header(route) {
   const groups = [
     ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Gli approdi', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il portolano', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
-    ['cantiere', maestro ? 'Il tuo diario di bordo' : 'Il diario di bordo', [['scheda', 'La scheda', 'La vetrina del tuo corso nell\'App'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
+    ['cantiere', maestro ? 'Il tuo diario di bordo' : 'Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
     ['tappe', 'Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
     ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() || ruolo() === 'settore' ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
@@ -216,7 +216,7 @@ function detailPanel() {
   const c = S.arc.find((x) => x.codice === S.sel);
   if (!c) return '';
   const a = AMB[c.ambito];
-  const note = c.codice === myCourse() ? "È il tuo corso. Il prossimo passo è completare la scheda della parte App."
+  const note = c.codice === myCourse() ? "È il tuo corso. Il prossimo passo è completare l'abstract del corso."
     : c.stato === 'fatto' ? 'Scheda consegnata: clicca l\'isola per leggerla come esempio.'
       : c.stato === 'corso' ? 'Il Maestro ci sta lavorando. Clicca l\'isola per leggerla.'
         : c.preso ? 'Il Maestro è entrato, ma non ha ancora iniziato a scrivere.' : 'Nessun Maestro ha ancora preso questo corso.';
@@ -386,7 +386,7 @@ function refreshScheda() {
 const GUIDE = {
   riunioni: ['guida-riunioni', 'Come condurre le riunioni', 'Chi partecipa, correzione fraterna, appunti, dopo marzo'],
   calendario: ['guida-calendario', 'Consegne, soglie e fasi', 'Cosa consegnare e quando è pronta'],
-  scheda: ['guida-scheda', 'Come si compila la scheda', 'Fac-simile, app del catalogo, cosa scrivere'],
+  scheda: ['guida-scheda', 'Come si compila l\'abstract e la scheda completa', 'Cosa scrivere, fac-simile, app del catalogo'],
   numeri: ['guida-numeri', 'I numeri del campo', 'Istanze, staff, rapporto 1:7'],
   corso: ['guida-corso', 'Cosa deve garantire il corso', 'Requisiti, minimi di qualità, chi decide cosa'],
   capi: ['guida-capi', 'Lavorare con i Capi Corso', 'Come si trovano, la postura, cosa evitare']
@@ -417,12 +417,12 @@ async function viewCruscotto() {
   const fatte = arc.filter((c) => c.stato === 'fatto').length;
   const tim = arc.reduce((s, c) => s + c.timbri, 0);
   const trovati = capi.filter((c) => c.stato === 'Ci sta').length;
-  const kp = [['MAESTRI ENTRATI', maestri, arc.length, 'var(--mint)'], ['PARTE APP CONSEGNATA', fatte, arc.length, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, capiTot, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, arc.length * 8, 'var(--coral)']];
+  const kp = [['MAESTRI ENTRATI', maestri, arc.length, 'var(--mint)'], ['ABSTRACT CONSEGNATI', fatte, arc.length, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, capiTot, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, arc.length * 8, 'var(--coral)']];
   const st = [['Ci sta', '#3de0b5'], ['Contattato', '#ffc233'], ['Da contattare', '#4a5599'], ['Non può', '#ff5d4a']].map(([n, c]) => [n, c, capi.filter((x) => x.stato === n).length]);
-  const prox = S.ms.find((m) => /parte App/i.test(m.titolo) && daysTo(m.data) >= 0);
+  const prox = S.ms.find((m) => /abstract/i.test(m.titolo) && daysTo(m.data) >= 0);
   const senza = arc.filter((c) => !c.preso).length; const fermi = arc.filter((c) => c.preso && c.timbri === 0).length;
   const pend = profili.filter((p) => !p.approvato).length;
-  const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma gli approdi non hanno timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna della parte App è fra ${daysTo(prox.data)} giorni: oggi ${fatte} schede su ${arc.length}.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
+  const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma gli approdi non hanno timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna dell'abstract è fra ${daysTo(prox.data)} giorni: oggi ${fatte} abstract su ${arc.length}.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
   return `<div><div class="kicker">Torre di controllo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
   <section class="kpis">${kp.map(([n, v, t, c]) => `<div class="panel kpi"><small>${n}</small><b style="color:${c}">${v}<span style="font-size:20px;color:#7f88bf"> /${t}</span></b><div class="bar" style="height:8px"><i style="width:${v / t * 100}%;background:${c}"></i></div></div>`).join('')}</section>
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza, ${capiTot} in tutto · si chiude il 30 aprile</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / (capiTot || 1) * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
@@ -473,7 +473,7 @@ async function render() {
       const want = qok || myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
       if (want && S.schedaCorso !== want) await loadScheda(want);
       await PO.load();
-      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${myCourse() && S.schedaCorso !== myCourse() ? `La vetrina <span class="amber">di ${esc(S.schedaCorso)}</span></h1></div><div class="panel softmint"><b>Stai guardando la scheda di ${esc(S.schedaCorso)} in sola lettura.</b> Serve a non sovrapporvi e a prendere ispirazione. <a href="#/scheda" style="color:var(--mint);font-weight:800">Torna alla tua →</a></div>` : 'La vetrina <span class="amber">del tuo corso</span></h1></div>'}${viewScheda()}${await gb('scheda')}</div>`;
+      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Abstract per l\'app · consegna 31 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${myCourse() && S.schedaCorso !== myCourse() ? `L\'abstract <span class="amber">di ${esc(S.schedaCorso)}</span></h1></div><div class="panel softmint"><b>Stai guardando la scheda di ${esc(S.schedaCorso)} in sola lettura.</b> Serve a non sovrapporvi e a prendere ispirazione. <a href="#/scheda" style="color:var(--mint);font-weight:800">Torna alla tua →</a></div>` : 'L'abstract <span class="amber">del tuo corso</span></h1></div>'}${viewScheda()}${await gb('scheda')}</div>`;
       refreshScheda();
       if (S.focus) { const f = document.getElementById(S.focus); S.focus = null; if (f) { f.scrollIntoView({ block: 'center' }); if (f.focus) f.focus(); } }
       if (!canWrite(S.schedaCorso)) lockMain(main);

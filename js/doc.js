@@ -63,7 +63,7 @@ export function createDoc({ sb, esc }) {
     const d = await load(slugName);
     const toc = d.toc.map((s) => `<a href="#" data-goto="${s.id}" class="t1">${esc(s.t)}</a>${s.sub.map((x) => `<a href="#" data-goto="${x.id}" class="t2">${esc(x.t)}</a>`).join('')}`).join('');
     return `<div class="docbar"><div><div class="kicker">Documento</div><h1 class="display h1" style="font-size:clamp(28px,3.6vw,42px);margin-top:10px">${esc(d.titolo)}</h1></div>
-      <div class="row" style="gap:10px;align-items:flex-end"><div class="fld"><label for="dq">Cerca nel documento</label><input id="dq" type="search" placeholder="es. buffer, piano B, 14 gennaio" autocomplete="off"></div><button class="btn alt sm" data-doc="print">Stampa / PDF</button></div></div>
+      <div class="row" style="gap:10px;align-items:flex-end"><div class="fld"><label for="dq">Cerca nel documento</label><input id="dq" type="search" placeholder="es. buffer, piano B, 31 gennaio" autocomplete="off"></div><button class="btn alt sm" data-doc="print">Stampa / PDF</button></div></div>
       <div class="docwrap"><nav class="toc" aria-label="Indice"><details open><summary>Indice</summary>${toc}</details></nav><article class="doc" id="docbody">${d.html}</article></div>
       <p class="note" id="dcount"></p>`;
   }
