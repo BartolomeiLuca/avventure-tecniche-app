@@ -149,7 +149,7 @@ async function saveScheda(patch, immediate) {
 const DESC = {
   isola: "Il campo a colpo d'occhio: 24 corsi sull'isola. Passa sopra un'isola per sapere cos'è, cliccala per aprire la scheda.",
   numeri: 'Quanti ragazzi arrivano, in quante pattuglie e per quante ore. Servono per progettare il corso su misura.',
-  equipaggio: "Chi c'è a bordo: Responsabili e Maestri, con foto, biglietto e contatti. Qui ti presenti agli altri.",
+  equipaggio: "Chi c'è a bordo: Responsabili e Maestri, con foto, carta d'imbarco e contatti. Qui ti presenti agli altri.",
   ambiti: 'I tre contesti del campo, come funziona la giornata in ciascuno e chi li segue.',
   vademecum: 'Le regole del gioco: cosa deve garantire ogni corso, spiegato in due minuti.',
   spunti: 'Idee e provocazioni per progettare il corso. Prendi quello che ti serve.',
@@ -172,7 +172,7 @@ function header(route) {
     ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Il passaporto', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il vademecum', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
     ['cantiere', maestro ? 'Il tuo cantiere' : 'Il cantiere', [['scheda', 'La scheda', 'La vetrina del tuo corso nell\'App'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
-    ['tappe', 'Le tappe', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
+    ['tappe', 'Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
     ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() || ruolo() === 'settore' ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
   const links = groups;
@@ -456,8 +456,7 @@ async function render() {
   app.innerHTML = `<div class="wrap">${header(route)}<main id="main"><p class="note">Carico…</p></main></div>`;
   const main = $('#main');
   try {
-    if (route === 'passaporto' && myCourse()) await derivaTimbri();
-    if (route === 'isola' || route === 'passaporto') { if (!S.sel) S.sel = myCourse() || 'ER1'; if (myCourse() && S.schedaCorso !== myCourse()) await loadScheda(myCourse()); await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola(route === 'passaporto' ? 'passaporto' : 'mappa')}</div>`; }
+    if (route === 'isola' || route === 'passaporto') { if (!S.sel) S.sel = myCourse() || 'ER1'; await Promise.all([route === 'passaporto' && myCourse() ? derivaTimbri() : Promise.resolve(), route === 'isola' && myCourse() && S.schedaCorso !== myCourse() ? loadScheda(myCourse()) : Promise.resolve(), NUM.load()]); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola(route === 'passaporto' ? 'passaporto' : 'mappa')}</div>`; }
     else if (route === 'numeri') { await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${NUM.home(myCourse(), ruolo(), S.profilo.ambito)}</div>`; NUM.animate(main); }
     else if (route === 'scheda') {
       const qc = new URLSearchParams(location.hash.split('?')[1] || '').get('c'); const qok = qc && S.arc.some((x) => x.codice === qc) ? qc : null;
@@ -508,14 +507,14 @@ async function boot() {
   const { data } = await sb.auth.getSession();
   S.session = data.session;
   if (S.recovery) history.replaceState(null, '', location.pathname);
-  if (S.session) { await loadProfilo(); if (S.profilo?.approvato) await loadCommon(); }
+  if (S.session) await Promise.all([loadProfilo(), loadCommon(), NUM.load().catch(() => {})]);
   await render();
   sb.auth.onAuthStateChange(async (ev, session) => {
     if (ev === 'TOKEN_REFRESHED') return;
     if (ev === 'PASSWORD_RECOVERY') { S.recovery = true; history.replaceState(null, '', location.pathname); S.session = session; await render(); return; }
     const was = S.session?.user?.id; S.session = session;
     if (!session) { S.profilo = null; S.scheda = null; S.schedaCorso = null; await render(); return; }
-    if (was !== session.user.id) { await loadProfilo(); if (S.profilo?.approvato) await loadCommon(); await render(); }
+    if (was !== session.user.id) { await Promise.all([loadProfilo(), loadCommon()]); await render(); }
   });
 }
 
@@ -549,12 +548,12 @@ document.addEventListener('submit', async (e) => {
     if (S.ob.mode === 'dati') {
       const r = await sb.rpc('profilo_completa', { ...v, p_ruolo: null, p_ambito: null, p_corso: null });
       if (r.error) { err.textContent = r.error.message; return; }
-      await loadProfilo(); await loadCommon(); S.ob.mode = 'scelta'; location.hash = '#/isola'; await render(); return;
+      await Promise.all([loadProfilo(), loadCommon()]); S.ob.mode = 'scelta'; location.hash = '#/isola'; await render(); return;
     }
     if (S.ob.mode === 'scelta') {
       const r = await sb.rpc('profilo_prendi_corso', { ...v, p_corso: S.ob.pick });
       if (r.error) { err.textContent = r.error.message; S.ob.liberi = (await sb.rpc('corsi_liberi')).data || []; S.ob.pick = ''; await render(); return; }
-      await loadProfilo(); await loadCommon(); location.hash = '#/isola'; await render();
+      await Promise.all([loadProfilo(), loadCommon()]); location.hash = '#/isola'; await render();
     } else {
       const r = await sb.rpc('profilo_completa', { ...v, p_ruolo: null, p_ambito: null, p_corso: null });
       if (r.error) { err.textContent = r.error.message; return; }

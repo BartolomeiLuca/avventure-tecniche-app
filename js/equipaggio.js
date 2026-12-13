@@ -35,13 +35,13 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
     const ct = contatti(r);
     return `<article class="panel eqc" data-q="${esc((nomeC(r) + ' ' + (r.sezione || '') + ' ' + (r.corso || '') + ' ' + (c?.nome || '')).toLowerCase())}">
       <div class="eqh">${bollo(r)}<div><b class="display" style="font-size:18px">${esc(nomeC(r))}</b><div class="note" style="font-size:13px;margin:0">${esc(r.sezione || '')}${c ? ` · <b>${esc(c.codice)}</b> ${esc(c.nome)}` : ''}${r.ruolo && r.ruolo !== 'maestro' ? `<br><b>${esc(({ admin: 'Responsabile AT', ambito: 'Responsabile di Contesto · ' + (r.ambito || ''), settore: 'Responsabile Settore' })[r.ruolo] || '')}</b>` : ''}</div></div>${c ? gemello(c.codice) : ''}</div>
-      ${bio ? `<div class="eqbio">${bio}</div>` : '<p class="note" style="margin:0">Non ha ancora scritto il suo biglietto.</p>'}
+      ${bio ? `<div class="eqbio">${bio}</div>` : '<p class="note" style="margin:0">Non ha ancora compilato la sua carta d\'imbarco.</p>'}
       ${ct ? `<div class="eqct">${ct}</div>` : ''}</article>`;
   }
 
   function miaHtml() {
     const m = E.mine; const row = E.rows.find((r) => r.user_id === m.user_id) || { nome: me().nome, cognome: me().cognome, foto_path: m.foto_path };
-    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">Il tuo biglietto</h2></div></div>
+    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">La carta d\'imbarco</h2></div></div>
       <div class="row" style="gap:10px"><button class="btn alt sm" type="button" data-eqact="foto">${m.foto_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>${m.foto_path ? '<button class="btn alt sm" type="button" data-eqact="togli">Togli</button>' : ''}<input type="file" id="eq-file" accept="image/*" hidden></div></div>
       ${CAMPI.map(([k, t, h]) => `<div class="fld"><label for="eq-${k}">${t}</label><textarea id="eq-${k}" rows="2" maxlength="400" data-eqf="${k}" placeholder="${esc(h)}">${esc(m[k] || '')}</textarea></div>`).join('')}
       <span class="save" id="eqsave" aria-live="polite">Salvato in automatico</span></section>`;
