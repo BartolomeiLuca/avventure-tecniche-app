@@ -420,3 +420,6 @@ dialog.spdlg::backdrop{background:rgba(5,8,25,.72)}
 .srow2 .smv{display:inline-flex;gap:4px}
 .srow2 .smv button{min-width:34px;min-height:34px}
 @media(max-width:640px){.srow2{grid-template-columns:44px 84px minmax(0,1fr)}.srow2 .smv{grid-column:1/-1;justify-self:end}.srow2 textarea{grid-column:1/-1}}
+
+.stamps.cons{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stamp .btn{margin-top:4px}

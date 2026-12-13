@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131622';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131622';
-import { createCorso } from './corso.js?v=202612131622';
-import { createDoc } from './doc.js?v=202612131622';
-import { createPO } from './po.js?v=202612131622';
-import { createBudget } from './budget.js?v=202612131622';
-import { createEquipaggio } from './equipaggio.js?v=202612131622';
-import { createNumeri } from './numeri.js?v=202612131622';
-import { createSpunti } from './spunti.js?v=202612131622';
-import { createDomande } from './domande.js?v=202612131622';
+import { createClient } from './supabase.js?v=202612131626';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131626';
+import { createCorso } from './corso.js?v=202612131626';
+import { createDoc } from './doc.js?v=202612131626';
+import { createPO } from './po.js?v=202612131626';
+import { createBudget } from './budget.js?v=202612131626';
+import { createEquipaggio } from './equipaggio.js?v=202612131626';
+import { createNumeri } from './numeri.js?v=202612131626';
+import { createSpunti } from './spunti.js?v=202612131626';
+import { createDomande } from './domande.js?v=202612131626';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -30,18 +30,22 @@ const ISLE = [
     off: [[-95, -20], [-45, -55], [15, -60], [75, -40], [-50, 30], [10, 0], [65, 25], [0, 58]], ctx: 'Giornata fuori campo' },
 ];
 const AMB = Object.fromEntries(ISLE.map((i) => [i.k, i]));
-const STAMPS = [
-  ['squadra', 'Squadra', 'Capi Corso', true],
-  ['scheda', 'Scheda', 'Abstract', false], ['po', 'PO', 'Prova scelta', false], ['giornata', 'Giornata', 'Momenti', true],
-  ['materiali', 'Materiali', 'Quantità', true], ['pianob', 'Piano B', 'Sicurezza', true],
+const CONS = [
+  ['abstract', 'Abstract', '2027-01-31'],
+  ['scheda', 'Scheda di Corso', '2027-02-20'],
+  ['completa', 'Scheda completa', '2027-03-21'],
+  ['squadra', 'Squadra', '2027-03-31'],
+  ['odp', 'Prova alle OdP', '2027-04-11'],
+  ['congelato', 'Corso congelato', '2027-04-30'],
 ];
+const CONS_LAB = { abstract: 'Abstract del corso', scheda: 'Prima Scheda di Corso', completa: 'Scheda completa', odp: 'Prova alle OdP', congelato: 'Corso congelato' };
 const LABELS = ['acqua', 'fuoco', 'costruire', 'cura', 'racconto', 'natura', 'squadra', 'fatica', 'impegno per gli altri', 'scoperta'];
 const LEVELS = ['Al molo', 'In rotta', 'In compagnia', 'Al largo', 'Approdati'];
 const levelOf = (n) => (n >= 6 ? 4 : Math.min(3, Math.floor(n / 2)));
 const STATO = { fatto: 'Abstract consegnato', corso: 'In progettazione', vuoto: 'Non ancora iniziata' };
 
 
-const S = { recovery: /type=recovery/.test(location.hash), session: null, profilo: null, arc: [], ms: [], ri: [], scheda: null, schedaCorso: null, sel: null, ob: { mode: 'scelta', liberi: [], pick: '' }, auth: 'login', busy: false };
+const S = { recovery: /type=recovery/.test(location.hash), session: null, profilo: null, arc: [], ms: [], ri: [], cons: [], pronti: {}, scheda: null, schedaCorso: null, sel: null, ob: { mode: 'scelta', liberi: [], pick: '' }, auth: 'login', busy: false };
 let saveTimer = null;
 
 /* ---------- utilità ---------- */
@@ -77,12 +81,14 @@ async function loadProfilo() {
   S.profilo = data;
 }
 async function loadCommon() {
-  const [a, m, r] = await Promise.all([
+  const [a, m, r, cn] = await Promise.all([
     sb.rpc('arcipelago'),
     sb.from('milestones').select('*').order('data'),
     sb.from('riunioni').select('*, riunione_attivita(*)').order('ordine'),
+    sb.from('consegne').select('*'),
   ]);
   S.arc = a.data || [];
+  S.cons = cn.data || [];
   S.ms = m.data || [];
   S.ri = (r.data || []).map((x) => ({ ...x, riunione_attivita: (x.riunione_attivita || []).sort((p, q) => p.ordine - q.ordine) }));
 }
@@ -116,16 +122,39 @@ function crit(d) {
     g('Aggancio alla cornice', len(d.cornice) >= 40, len(d.cornice) > 0),
   ];
 }
-const timbriOf = (d) => Object.values(d?.timbri || {}).filter((v) => v === true).length;
+const consOf = (code, k) => S.cons.find((x) => x.corso === code && x.tipo === k);
+const consDone = (code, k) => { const c = consOf(code, k); return !!c && c.stato !== 'revisione'; };
+function calcPronti(d, mom, mat, q) {
+  const pb = (q?.piano_b || []).some((r) => (r.a || '').trim());
+  const sc = [];
+  if (!mom.length) sc.push('i momenti'); if (!mat.length) sc.push('i materiali'); if (!pb) sc.push('il Piano B'); if (len(q?.sicurezza_rischi) < 10) sc.push('i rischi');
+  const senza = mat.filter((m) => len(m.nome) && !m.da_casa && (m.costo_unitario == null || m.costo_unitario === '')).length;
+  const co = [...sc]; if (senza) co.push(senza === 1 ? 'il costo di 1 materiale' : `il costo di ${senza} materiali`); if (len(q?.benessere_note) < 10) co.push('il benessere');
+  return { abstract: crit(d).filter((x) => x[1] !== 2).map((x) => x[0].toLowerCase()), scheda: sc, completa: co };
+}
+function approdi(code) {
+  const d = S.scheda?.dati || {}; const pr = S.pronti || {};
+  return CONS.map(([k, t, scad]) => {
+    if (k === 'squadra') return { k, t, scad, on: !!d.timbri?.squadra, auto: true, manca: [] };
+    const c = consOf(code, k); let manca = [...(pr[k] || [])];
+    if (k === 'completa' && !consDone(code, 'scheda')) manca.unshift('la Scheda di Corso consegnata');
+    if (k === 'odp') manca = consDone(code, 'completa') ? [] : ['la scheda completa consegnata'];
+    if (k === 'congelato') { manca = []; if (!consDone(code, 'completa')) manca.push('la scheda completa'); if (!consDone(code, 'odp')) manca.push('la prova alle OdP'); }
+    return { k, t, scad, c, on: consDone(code, k), rev: c?.stato === 'revisione', manca };
+  });
+}
 async function derivaTimbri() {
   const code = myCourse(); if (!code) return;
   if (S.schedaCorso !== code) await loadScheda(code);
-  const [a, m, mt, z, q] = await Promise.all([sb.from('capi_corso').select('stato').eq('corso', code), sb.from('momenti').select('id').eq('corso', code), sb.from('materiali').select('id').eq('corso', code), sb.from('corsi').select('capi_corso').eq('codice', code).single(), sb.from('corso_quadro').select('piano_b').eq('corso', code).maybeSingle()]);
+  const [a, m, mt, z, q, cn] = await Promise.all([sb.from('capi_corso').select('stato').eq('corso', code), sb.from('momenti').select('id').eq('corso', code), sb.from('materiali').select('id,nome,costo_unitario,da_casa').eq('corso', code), sb.from('corsi').select('capi_corso').eq('codice', code).single(), sb.from('corso_quadro').select('piano_b,sicurezza_rischi,benessere_note').eq('corso', code).maybeSingle(), sb.from('consegne').select('*')]);
   if (a.error || m.error || mt.error || z.error || q.error) return;
-  const tot = z.data?.capi_corso || 6; const mom = m.data || [];
-  const nuovo = { squadra: (a.data || []).filter((x) => x.stato === 'Ci sta').length >= tot, giornata: mom.length > 0, materiali: (mt.data || []).length > 0, pianob: (q.data?.piano_b || []).some((r) => (r.a || '').trim().length > 0) };
+  if (!cn.error) S.cons = cn.data || [];
+  const tot = z.data?.capi_corso || 6;
+  S.pronti = calcPronti(S.scheda.dati || {}, m.data || [], mt.data || [], q.data);
+  const squadra = (a.data || []).filter((x) => x.stato === 'Ci sta').length >= tot;
   const cur = S.scheda.dati?.timbri || {};
-  if (Object.entries(nuovo).some(([k, v]) => !!cur[k] !== v)) { await saveScheda({ timbri: { ...cur, ...nuovo } }, true); const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; }
+  if (!!cur.squadra !== squadra) { await saveScheda({ timbri: { ...cur, squadra } }, true); }
+  const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc;
 }
 async function saveScheda(patch, immediate) {
   if (!canWrite(S.schedaCorso)) return;
@@ -134,7 +163,7 @@ async function saveScheda(patch, immediate) {
   const hint = $('#save');
   if (hint) hint.textContent = 'Salvo…';
   const run = async () => {
-    const t = { ...(d.timbri || {}) }; if (len(d.prova) >= 15) t.po = true;
+    const t = { ...(d.timbri || {}) };
     d.timbri = t;
     const stato = S.scheda.stato === 'da_iniziare' ? 'in_corso' : S.scheda.stato;
     const { error } = await sb.from('schede').update({ dati: d, stato }).eq('corso', S.schedaCorso);
@@ -287,20 +316,22 @@ function viewIsola(part) {
   const prox = S.ms.filter((m) => m.tipo === 'scadenza' && daysTo(m.data) >= 0)[0];
   const sc = S.ms.filter((m) => daysTo(m.data_fine || m.data) >= 0).slice(0, 5);
   const d = S.scheda?.dati || {};
-  const n = mine ? (S.schedaCorso === mine ? timbriOf(d) : S.arc.find((x) => x.codice === mine)?.timbri || 0) : 0;
+  const n = mine ? (S.arc.find((x) => x.codice === mine)?.timbri || 0) : 0;
   const fatte = S.arc.filter((c) => c.stato === 'fatto').length;
   const c0 = mine ? S.arc.find((x) => x.codice === mine) : null;
   const hero2 = mine
     ? `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${n}<span style="font-size:24px;color:var(--muted)">/6</span></b><span>approdi timbrati</span><small class="muted">${n >= 6 ? 'tutti accesi' : 'ne mancano ' + (6 - n)}</small></div>`
     : `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${fatte}<span style="font-size:24px;color:var(--muted)">/24</span></b><span>abstract consegnati</span><small class="muted">${S.arc.filter((c) => c.preso).length} corsi già presi</small></div>`;
-  const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Gli approdi di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 6 · livello ${LEVELS[levelOf(n)]}${n < 6 ? ' · si accendono da soli quando il pezzo è fatto' : ''}</span></div>
-    <div class="stamps">${STAMPS.map(([k, t, sub, man], i) => { const on = !!d.timbri?.[k]; const stl = on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; return `<button class="stamp" disabled style="cursor:default" aria-pressed="${on}"><i style="${stl};transform:rotate(${on ? (i % 2 ? 6 : -8) : 0}deg)">${on ? '✓' : i + 1}</i><b>${t}</b><small>${on ? 'timbrato' : sub}</small></button>`; }).join('')}</div></section>` : '';
+  const ap = mine ? approdi(mine) : [];
+  const nextC = ap.find((x) => !x.on);
+  const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Gli approdi di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 6 · livello ${LEVELS[levelOf(n)]}</span></div>
+    <div class="stamps cons">${ap.map((x, i) => { const stl = x.on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : x.rev ? 'background:transparent;color:var(--amber);border:2px solid var(--amber)' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; const gg = daysTo(x.scad); const quando = fmt(x.scad) + (!x.on && gg >= 0 ? ` · fra ${gg} gg` : !x.on ? ' · scaduta' : ''); const stato = x.on ? (x.auto ? 'completa' : x.k === 'odp' ? 'fatta' : x.c?.stato === 'ok' ? 'letta: Ok' : 'consegnata, in lettura') : x.rev ? 'da rivedere' : x.auto ? 'quando i Capi Corso sono «Ci sta»' : ''; const nota = x.rev && x.c?.nota ? `<small style="color:var(--amber)">${esc(x.c.nota)}</small>` : ''; const manca = !x.on && !x.auto && x.manca.length ? `<small>Manca: ${esc(x.manca.slice(0, 3).join(', '))}</small>` : ''; const btn = !x.on && !x.auto && canWrite(mine) && !x.manca.length ? `<button class="btn sm" data-act="consegno" data-t="${x.k}">${x.rev ? 'Consegno di nuovo' : 'Consegno'}</button>` : ''; return `<div class="stamp"><i style="${stl};transform:rotate(${x.on ? (i % 2 ? 6 : -8) : 0}deg)">${x.on ? '✓' : i + 1}</i><b>${x.t}</b><small>${quando}</small>${stato ? `<small>${stato}</small>` : ''}${nota}${manca}${btn}</div>`; }).join('')}</div></section>` : '';
   const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-cosa', len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 'f-cornice', len(d.cornice) >= 40], ['Scrivi le capacità richieste', 'f-capacita', len(d.capacita) >= 3], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
-  const quests = mine ? `<section class="panel softmint"><div class="kicker" style="color:var(--mint)">Prossimi passi</div><ul>${open.length ? open.map((t) => `<li><a href="#/scheda" data-act="gof" data-f="${t[1]}" style="color:var(--mint);font-weight:700">${t[0]} →</a></li>`).join('') : '<li>L\'abstract è completo.</li>'}</ul></section>` : '';
+  const quests = mine ? `<section class="panel softmint"><div class="kicker" style="color:var(--mint)">Prossimi passi</div>${nextC ? `<p style="margin:0 0 8px;font-weight:800">Prossima consegna: ${esc(nextC.t)}, ${fmt(nextC.scad)}${daysTo(nextC.scad) >= 0 ? ` (fra ${daysTo(nextC.scad)} giorni)` : ' (scaduta)'}. <a href="#/passaporto" style="color:var(--mint)">Gli approdi →</a></p>` : ''}<ul>${open.length ? open.map((t) => `<li><a href="#/scheda" data-act="gof" data-f="${t[1]}" style="color:var(--mint);font-weight:700">${t[0]} →</a></li>`).join('') : '<li>L\'abstract è completo.</li>'}</ul></section>` : '';
   if (part === 'passaporto') {
     return mine ? `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine} · ${esc(c0?.nome || '')}</span>
-      <h1 class="display h1">I tuoi<br><span class="amber">approdi</span></h1><span class="note" style="font-size:16px;max-width:560px">Sono 6 timbri. Ognuno è un pezzo dell'abstract del tuo corso: quando lo completi si accende.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${stampsHtml}${quests}`
+      <h1 class="display h1">I tuoi<br><span class="amber">approdi</span></h1><span class="note" style="font-size:16px;max-width:560px">Sono 6 timbri, uno per consegna. Quando il pezzo è pronto premi «Consegno»: il timbro si accende e il tuo Responsabile di Contesto riceve una mail.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${stampsHtml}${quests}`
       : '<section class="panel"><p class="note" style="margin:0">Ogni Maestro ha i suoi approdi, uno per corso. Tu i corsi li guardi dalla mappa.</p></section>';
   }
   return `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine ? `${p.ambito || c0?.ambito} · ${mine} ${esc(c0?.nome || '')}` : 'Il mare visto dalla torre'}</span>
@@ -345,7 +376,9 @@ function viewScheda() {
   const a = AMB[c.ambito]; const d = S.scheda.dati || {};
   const sel = gdl ? `<div class="fld" style="max-width:360px"><label for="cs">Corso</label><select id="cs">${scope.map((x) => `<option value="${x.codice}" ${x.codice === code ? 'selected' : ''}>${x.codice} · ${esc(x.nome)}</option>`).join('')}</select></div>` : '';
   const chips = (arr, cur, act, cls) => arr.map((n) => `<button type="button" class="pillbtn ${cls} ${cur.includes(n) ? 'on' : ''}" data-act="${act}" data-v="${esc(n)}" aria-pressed="${cur.includes(n)}">${esc(n)}</button>`).join('');
-  return `${sel}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
+  const revA = consOf(code, 'abstract')?.stato === 'revisione' ? consOf(code, 'abstract') : null;
+  const revHtml = revA ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><b>Ti è stata chiesta una revisione.</b> ${esc(revA.nota || '')}<div style="font-size:13px;font-weight:600;margin-top:4px">Sistemala e consegna di nuovo.</div></div>` : '';
+  return `${sel}${revHtml}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
   <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento abstract</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
   ${SP.bar(['protagonismo', 'brave', 'ruoli', 'output', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i 6 requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
@@ -358,7 +391,7 @@ function viewScheda() {
   <div class="fld"><label for="f-capacita">6 · Capacità richieste <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
   <div class="fld"><label>7 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div>${FH("Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata.")}</div>
   <div class="fld"><label for="f-cornice">8 · Aggancio alla cornice <small>· «Quale gesto di coraggio rende possibile il tuo corso?»</small></label><textarea id="f-cornice" rows="2" data-f="cornice" placeholder="Es. Crocevia: incontrare chi non conosci. Scrivi dove e come lo vedrete nella giornata.">${esc(d.cornice)}</textarea>${FH("Quale gesto di coraggio rende possibile il tuo corso e dove lo si vede nella giornata. La cornice è spiegata in «I contesti».")}</div>
-  <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="timbra" id="timbra">Timbra l'abstract</button><span class="save" id="save">${d.timbri?.scheda ? 'Abstract già timbrato' : 'Salvata in automatico'}</span></div></div></div>
+  <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="consegno" data-t="abstract" id="timbra">Consegno l'abstract</button><span class="save" id="save">${consDone(code, 'abstract') ? 'Abstract già consegnato' : 'Salvata in automatico'}</span></div></div></div>
   <aside class="grow" style="flex:1 1 400px;max-width:520px;display:flex;flex-direction:column;gap:14px"><div><div class="kicker amber" style="color:var(--amber)">Il simulatore</div><span class="note">Così i ragazzi vedranno il tuo corso nell'app delle iscrizioni. Scrivi a sinistra: la carta cambia qui.</span></div>
   <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>DA SAPER FARE</dt><dd id="v-capacita"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
   <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, riscrivi «Cosa si fa».</div></div></aside></section>`;
@@ -369,7 +402,7 @@ function refreshScheda() {
   const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
   set('pct', Math.round(done / 8 * 100) + '%');
   const pb = $('#pbar'); if (pb) pb.style.width = done / 8 * 100 + '%';
-  set('msg', done === 8 ? 'Tutto l\'abstract è pronto: puoi timbrare.' : done >= 6 ? `Ci sei quasi. Ne mancano ${8 - done} e hai il timbro.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
+  set('msg', done === 8 ? 'Tutto l\'abstract è pronto: puoi consegnarlo.' : done >= 6 ? `Ci sei quasi. Ne mancano ${8 - done} e puoi consegnare.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
   const ch = $('#checks'); if (ch) ch.innerHTML = cr.map(([n, s]) => `<div><span class="pill" style="background:${sty[s][1]}">${sty[s][0]}</span><span>${n}</span></div>`).join('');
   set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
   set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
@@ -379,7 +412,7 @@ function refreshScheda() {
   set('v-capacita', len(d.capacita) ? d.capacita : 'Da scrivere.');
   set('v-cornice', len(d.cornice) ? d.cornice : 'Dove, oggi, la nostra pattuglia è stata coraggiosa insieme?');
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
-  const tb = $('#timbra'); if (tb) { tb.disabled = !canWrite(S.schedaCorso) || done < 8 || !!d.timbri?.scheda; tb.textContent = d.timbri?.scheda ? 'Abstract timbrato ✓' : 'Timbra l\'abstract'; }
+  const tb = $('#timbra'); if (tb) { const gia = consDone(S.schedaCorso, 'abstract'); tb.disabled = !canWrite(S.schedaCorso) || done < 8 || gia; tb.textContent = gia ? 'Abstract consegnato ✓' : consOf(S.schedaCorso, 'abstract') ? 'Consegno di nuovo' : 'Consegno l\'abstract'; }
   document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('#etichette .pillbtn').forEach((b) => { const on = (d.etichette || []).includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
@@ -407,18 +440,30 @@ function viewCalendario() {
   return `<div><div class="kicker">La rotta</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove sei, <span class="amber">dove devi andare</span></h1></div>${Object.entries(by).map(([mese, arr]) => `<section class="panel"><h2 class="h2" style="text-transform:capitalize;margin-bottom:14px">${mese}</h2><div class="list">${arr.map((m) => { const g = daysTo(m.data_fine || m.data); const t = tipo[m.tipo] || tipo.evento; return `<div class="item" style="${g < 0 ? 'opacity:.5' : ''}"><div style="display:flex;gap:14px;align-items:center"><span class="display" style="font-size:15px;min-width:88px">${fmtRange(m.data, m.data_fine)}</span><div><b>${esc(m.titolo)}</b>${m.confermata === false ? ' <span class="pill" style="background:var(--amber);color:#0b1026">DA CONFERMARE</span>' : ''}<small>${esc(m.descrizione || '')}</small></div></div><span class="pill" style="background:${t[1]};color:#0b1026">${t[0]}${g >= 0 ? ' · ' + (g === 0 ? 'oggi' : g + ' gg') : ''}</span></div>`; }).join('')}</div></section>`).join('')}`;
 }
 
+function consegneBox(arc, mine) {
+  const tutte = S.cons.filter((c) => mine.has(c.corso));
+  const daLeggere = tutte.filter((c) => c.stato === 'consegnata' && c.tipo !== 'odp').sort((x, y) => (x.consegnata_il < y.consegnata_il ? -1 : 1));
+  const inRev = tutte.filter((c) => c.stato === 'revisione').length;
+  const puo = ruolo() === 'ambito' || isAdmin();
+  const eta = (v) => { const g = Math.floor((Date.now() - new Date(v)) / 86400000); return g <= 0 ? 'oggi' : g === 1 ? 'ieri' : g + ' giorni fa'; };
+  const card = (c) => { const cc = arc.find((x) => x.codice === c.corso); const link = c.tipo === 'abstract' ? `<a href="#/scheda?c=${c.corso}" style="color:var(--mint);font-weight:800">Apri l'abstract →</a>` : `<a href="#/corso" data-act="vaicorso" data-c="${c.corso}" style="color:var(--mint);font-weight:800">Apri il corso →</a>`;
+    return `<div class="item" style="flex-direction:column;align-items:stretch;gap:10px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px"><b>${esc(c.corso)} · ${esc(cc?.nome || '')} — ${CONS_LAB[c.tipo]}</b><small class="muted">consegnata ${eta(c.consegnata_il)}${c.giri > 1 ? ' · giro ' + c.giri : ''}</small></div>${link}
+    ${puo ? `<textarea id="en-${c.corso}-${c.tipo}" rows="2" maxlength="1500" placeholder="Nota per il Maestro (obbligatoria se chiedi una revisione)"></textarea><div class="row" style="gap:8px"><button class="btn sm" data-act="esito" data-c="${c.corso}" data-t="${c.tipo}" data-e="ok">Ok</button><button class="btn alt sm" data-act="esito" data-c="${c.corso}" data-t="${c.tipo}" data-e="revisione">Chiedi revisione</button></div>` : ''}</div>`; };
+  return `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Consegne da leggere</h2><span class="muted" style="font-size:13px;font-weight:700">${daLeggere.length} in attesa${inRev ? ` · ${inRev} in revisione dal Maestro` : ''}</span></div><div class="list" style="margin-top:12px">${daLeggere.length ? daLeggere.map(card).join('') : '<p class="note" style="margin:0">Niente da leggere.</p>'}</div></section>`;
+}
 async function viewCruscotto() {
   const sup = ruolo() === 'ambito';
   const arc = sup ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc; /* il supervisore vede solo il suo ambito */
   const mine = new Set(arc.map((c) => c.codice));
-  const [pr, cp, co] = await Promise.all([sb.from('profili').select('*'), sb.from('capi_corso').select('stato,corso'), sb.from('corsi').select('codice,capi_corso')]);
+  const [pr, cp, co, cn] = await Promise.all([sb.from('profili').select('*'), sb.from('capi_corso').select('stato,corso'), sb.from('corsi').select('codice,capi_corso'), sb.from('consegne').select('*')]);
+  if (!cn.error) S.cons = cn.data || [];
   const profili = pr.data || []; const capi = (cp.data || []).filter((c) => mine.has(c.corso));
   const capiTot = (co.data || []).filter((c) => mine.has(c.codice)).reduce((s, c) => s + (c.capi_corso || 0), 0) || arc.length * 6;
   const maestri = profili.filter((p) => p.ruolo === 'maestro' && p.approvato && mine.has(p.corso)).length;
   const fatte = arc.filter((c) => c.stato === 'fatto').length;
   const tim = arc.reduce((s, c) => s + c.timbri, 0);
   const trovati = capi.filter((c) => c.stato === 'Ci sta').length;
-  const kp = [['MAESTRI ENTRATI', maestri, arc.length, 'var(--mint)'], ['ABSTRACT CONSEGNATI', fatte, arc.length, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, capiTot, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, arc.length * 8, 'var(--coral)']];
+  const kp = [['MAESTRI ENTRATI', maestri, arc.length, 'var(--mint)'], ['ABSTRACT CONSEGNATI', fatte, arc.length, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, capiTot, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, arc.length * 6, 'var(--coral)']];
   const st = [['Ci sta', '#3de0b5'], ['Contattato', '#ffc233'], ['Da contattare', '#4a5599'], ['Non può', '#ff5d4a']].map(([n, c]) => [n, c, capi.filter((x) => x.stato === n).length]);
   const prox = S.ms.find((m) => /consegna dell.abstract/i.test(m.titolo) && daysTo(m.data) >= 0);
   const senza = arc.filter((c) => !c.preso).length; const fermi = arc.filter((c) => c.preso && c.timbri === 0).length;
@@ -426,9 +471,10 @@ async function viewCruscotto() {
   const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma gli approdi non hanno timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna dell'abstract è fra ${daysTo(prox.data)} giorni: oggi ${fatte} abstract su ${arc.length}.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
   return `<div><div class="kicker">Torre di controllo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
   <section class="kpis">${kp.map(([n, v, t, c]) => `<div class="panel kpi"><small>${n}</small><b style="color:${c}">${v}<span style="font-size:20px;color:#7f88bf"> /${t}</span></b><div class="bar" style="height:8px"><i style="width:${v / t * 100}%;background:${c}"></i></div></div>`).join('')}</section>
+  ${consegneBox(arc, mine)}
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza, ${capiTot} in tutto · si chiude il 31 marzo</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / (capiTot || 1) * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px"><h2 class="h2">Approdi, corso per corso</h2><span class="muted" style="font-size:12px;font-weight:700">Un quadratino per timbro</span></div>
-  <div class="grid3">${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 8 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
+  <div class="grid3">${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 6 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
   ${spinte.length ? `<section class="panel" style="background:var(--coral);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Da guardare oggi</div><h2 class="display" style="font-size:22px;margin:8px 0 12px">Dove serve una spinta</h2><div class="list">${spinte.map(([t, x]) => `<div class="item" style="background:rgba(11,16,38,.12);justify-content:flex-start;gap:14px"><span class="pill" style="background:#0b1026;color:var(--amber)">${t}</span><b style="font-size:14px">${esc(x)}</b></div>`).join('')}</div></section>` : ''}
   ${await BD.cruscotto(arc)}`;
 }
@@ -646,16 +692,28 @@ document.addEventListener('click', async (e) => {
     const nx = cur.includes(v) ? cur.filter((x) => x !== v) : cur.length < 3 ? [...cur, v] : cur;
     S.scheda.dati.etichette = nx; refreshScheda(); saveScheda({ etichette: nx });
   }
-  if (a === 'timbra') {
-    const t = { ...(S.scheda.dati.timbri || {}), scheda: true };
-    S.scheda.dati.timbri = t;
-    clearTimeout(saveTimer);
-    const stato = 'consegnata_app';
-    const { error } = await sb.from('schede').update({ dati: S.scheda.dati, stato }).eq('corso', S.schedaCorso);
-    if (error) { toast('Errore: ' + error.message); return; }
-    S.scheda.stato = stato; refreshScheda(); toast('Timbro assegnato: abstract consegnato!');
+  if (a === 'consegno' || a === 'timbra') {
+    const tipo = b.dataset.t || 'abstract'; const code = myCourse(); if (!code) return;
+    b.disabled = true;
+    if (tipo === 'abstract') { clearTimeout(saveTimer); const sv = await sb.from('schede').update({ dati: S.scheda.dati }).eq('corso', code); if (sv.error) { toast('Errore: ' + sv.error.message); b.disabled = false; return; } }
+    const { error } = await sb.rpc('consegna', { p_corso: code, p_tipo: tipo });
+    if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
+    S.cons = (await sb.from('consegne').select('*')).data || S.cons;
+    if (tipo === 'abstract' && S.scheda) S.scheda.stato = 'consegnata_app';
     S.arc = (await sb.rpc('arcipelago')).data || S.arc;
+    toast(tipo === 'odp' ? 'Segnata: la prova alle OdP è fatta.' : 'Consegnato! Il tuo Responsabile di Contesto riceve una mail.');
+    await render(true); return;
   }
+  if (a === 'esito') {
+    const c = b.dataset.c, t = b.dataset.t, e = b.dataset.e; const nota = ($('#en-' + c + '-' + t)?.value || '').trim();
+    if (e === 'revisione' && !nota) { toast('Scrivi cosa va rivisto.'); return; }
+    b.disabled = true;
+    const { error } = await sb.rpc('consegna_esito', { p_corso: c, p_tipo: t, p_esito: e, p_nota: nota });
+    if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
+    toast(e === 'ok' ? 'Letta: Ok. Il Maestro riceve una mail.' : 'Revisione richiesta: il Maestro riceve una mail.');
+    S.arc = (await sb.rpc('arcipelago')).data || S.arc; await render(true); return;
+  }
+  if (a === 'vaicorso') { S.czCode = b.dataset.c; location.hash = '#/corso'; return; }
   if (a === 'approva') {
     const row = b.closest('[data-uid]'); const r = $('[data-r]', row).value; const am = $('[data-a]', row).value; const co = $('[data-c]', row).value;
     if (r === 'maestro' && !co) return toast('Scegli il corso');
