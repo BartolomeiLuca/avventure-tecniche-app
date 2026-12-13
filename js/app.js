@@ -151,7 +151,7 @@ const DESC = {
   numeri: 'Quanti ragazzi arrivano, in quante pattuglie e per quante ore. Servono per progettare il corso su misura.',
   equipaggio: "Chi c'è a bordo: Responsabili e Maestri, con foto, carta d'imbarco e contatti. Qui ti presenti agli altri.",
   ambiti: 'I tre contesti del campo, come funziona la giornata in ciascuno e chi li segue.',
-  vademecum: 'Le regole del gioco: cosa deve garantire ogni corso, spiegato in due minuti.',
+  vademecum: 'Cosa fare e a chi chiedere, per situazione. Il dettaglio sta nelle pagine dell\'app.',
   spunti: 'Idee e provocazioni per progettare il corso. Prendi quello che ti serve.',
   po: 'Le specialità della Progressione Personale e le prove che i corsi possono agganciare.',
   scheda: "La vetrina del tuo corso nell'App: quello che i ragazzi leggeranno quando sceglieranno. Scrivi a sinistra, la carta si costruisce a destra.",
@@ -383,6 +383,16 @@ function refreshScheda() {
   document.querySelectorAll('#etichette .pillbtn').forEach((b) => { const on = (d.etichette || []).includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 
+const GUIDE = {
+  riunioni: ['guida-riunioni', 'Come condurre le riunioni', 'Chi partecipa, correzione fraterna, appunti, dopo marzo'],
+  calendario: ['guida-calendario', 'Consegne, soglie e fasi', 'Cosa consegnare e quando è pronta'],
+  scheda: ['guida-scheda', 'Come si compila la scheda', 'Fac-simile, app del catalogo, cosa scrivere'],
+  numeri: ['guida-numeri', 'I numeri del campo', 'Istanze, staff, rapporto 1:7'],
+  corso: ['guida-corso', 'Cosa deve garantire il corso', 'Requisiti, minimi di qualità, chi decide cosa'],
+  capi: ['guida-capi', 'Lavorare con i Capi Corso', 'Come si trovano, la postura, cosa evitare']
+};
+const gb = (r) => (GUIDE[r] ? DOC.block(...GUIDE[r]) : '');
+
 function viewRiunioni() {
   return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le quattro <span class="amber">riunioni</span></h1></div><div class="list" style="gap:18px">${S.ri.map((r) => `<section class="panel" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2 class="h2">${esc(r.titolo)}</h2><span class="pill" style="background:var(--amber);color:#0b1026">entro il ${r.entro ? fmt(r.entro, { day: 'numeric', month: 'long' }) : '—'}</span></div>
   <p class="note" style="font-size:14px;margin:0"><b>Obiettivo.</b> ${esc(r.obiettivo)}</p><p class="note" style="margin:0"><b>Cosa deve uscirne.</b> ${esc(r.attesi)}</p>${r.se_non_succede ? `<p class="note" style="margin:0"><b>Se non succede.</b> ${esc(r.se_non_succede)}</p>` : ''}
@@ -457,13 +467,13 @@ async function render() {
   const main = $('#main');
   try {
     if (route === 'isola' || route === 'passaporto') { if (!S.sel) S.sel = myCourse() || 'ER1'; await Promise.all([route === 'passaporto' && myCourse() ? derivaTimbri() : Promise.resolve(), route === 'isola' && myCourse() && S.schedaCorso !== myCourse() ? loadScheda(myCourse()) : Promise.resolve(), NUM.load()]); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola(route === 'passaporto' ? 'passaporto' : 'mappa')}</div>`; }
-    else if (route === 'numeri') { await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${NUM.home(myCourse(), ruolo(), S.profilo.ambito)}</div>`; NUM.animate(main); }
+    else if (route === 'numeri') { await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${NUM.home(myCourse(), ruolo(), S.profilo.ambito)}${await gb('numeri')}</div>`; NUM.animate(main); }
     else if (route === 'scheda') {
       const qc = new URLSearchParams(location.hash.split('?')[1] || '').get('c'); const qok = qc && S.arc.some((x) => x.codice === qc) ? qc : null;
       const want = qok || myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
       if (want && S.schedaCorso !== want) await loadScheda(want);
       await PO.load();
-      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${myCourse() && S.schedaCorso !== myCourse() ? `La vetrina <span class="amber">di ${esc(S.schedaCorso)}</span></h1></div><div class="panel softmint"><b>Stai guardando la scheda di ${esc(S.schedaCorso)} in sola lettura.</b> Serve a non sovrapporvi e a prendere ispirazione. <a href="#/scheda" style="color:var(--mint);font-weight:800">Torna alla tua →</a></div>` : 'La vetrina <span class="amber">del tuo corso</span></h1></div>'}${viewScheda()}</div>`;
+      main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px"><div><div class="kicker">${S.schedaCorso ? 'Parte App · consegna 14 gennaio' : ''}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${myCourse() && S.schedaCorso !== myCourse() ? `La vetrina <span class="amber">di ${esc(S.schedaCorso)}</span></h1></div><div class="panel softmint"><b>Stai guardando la scheda di ${esc(S.schedaCorso)} in sola lettura.</b> Serve a non sovrapporvi e a prendere ispirazione. <a href="#/scheda" style="color:var(--mint);font-weight:800">Torna alla tua →</a></div>` : 'La vetrina <span class="amber">del tuo corso</span></h1></div>'}${viewScheda()}${await gb('scheda')}</div>`;
       refreshScheda();
       if (S.focus) { const f = document.getElementById(S.focus); S.focus = null; if (f) { f.scrollIntoView({ block: 'center' }); if (f.focus) f.focus(); } }
       if (!canWrite(S.schedaCorso)) lockMain(main);
@@ -480,7 +490,7 @@ async function render() {
           if (!canWrite(code)) lockMain(main);
         } else {
           if (route === 'corso') await NUM.load();
-          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code), isAdmin())}</div>`;
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code), isAdmin())}${await gb(route)}</div>`;
           if (route === 'corso') NUM.animate(main);
           CZ.afterRender(route);
           if (!canWrite(code)) lockMain(main);
@@ -493,8 +503,8 @@ async function render() {
     else if (route === 'equipaggio') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.view()}</div>`; }
     else if (route === 'po') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await PO.view()}</div>`;
     else if (route === 'domande') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await DQ.view()}</div>`;
-    else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}</div>`;
-    else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}</div>`;
+    else if (route === 'riunioni') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewRiunioni()}${await gb('riunioni')}</div>`;
+    else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${viewCalendario()}${await gb('calendario')}</div>`;
     else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
     else if (route === 'persone' && (isAdmin() || ruolo() === 'settore')) { main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewPersone()}</div>`; if (!isAdmin()) lockMain(main); }
     else if (route === 'rubrica') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.rubrica()}</div>`; }

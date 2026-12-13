@@ -6,6 +6,7 @@ export function createDoc({ sb, esc }) {
   function inline(raw) {
     let s = esc(raw);
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/\[([^\]]+)\]\((#\/[a-z-]+)\)/g, '<a href="$2">$1</a>');
     s = s.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[\s(«])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
@@ -42,12 +43,24 @@ export function createDoc({ sb, esc }) {
     return { html: out.join(''), toc };
   }
 
-  async function view(slugName) {
+  async function load(slugName) {
     if (!cache[slugName]) {
       const { data, error } = await sb.from('documenti').select('slug,titolo,md,aggiornato_il').eq('slug', slugName).single();
       if (error) throw error; cache[slugName] = { ...data, ...render(data.md) };
     }
-    const d = cache[slugName];
+    return cache[slugName];
+  }
+
+  /* Blocco richiudibile da mettere in fondo a una pagina: il dettaglio sta dove serve. */
+  async function block(slugName, label, hint) {
+    try {
+      const d = await load(slugName);
+      return `<details class="guida"><summary><b>${esc(label)}</b><span>${esc(hint || '')}</span></summary><article class="doc">${d.html}</article></details>`;
+    } catch (e) { return ''; }
+  }
+
+  async function view(slugName) {
+    const d = await load(slugName);
     const toc = d.toc.map((s) => `<a href="#" data-goto="${s.id}" class="t1">${esc(s.t)}</a>${s.sub.map((x) => `<a href="#" data-goto="${x.id}" class="t2">${esc(x.t)}</a>`).join('')}`).join('');
     return `<div class="docbar"><div><div class="kicker">Documento</div><h1 class="display h1" style="font-size:clamp(28px,3.6vw,42px);margin-top:10px">${esc(d.titolo)}</h1></div>
       <div class="row" style="gap:10px;align-items:flex-end"><div class="fld"><label for="dq">Cerca nel documento</label><input id="dq" type="search" placeholder="es. buffer, piano B, 14 gennaio" autocomplete="off"></div><button class="btn alt sm" data-doc="print">Stampa / PDF</button></div></div>
@@ -86,5 +99,5 @@ export function createDoc({ sb, esc }) {
       if (e.target.closest('[data-doc=print]')) window.print();
     });
   }
-  return { view, bind };
+  return { view, block, bind };
 }
