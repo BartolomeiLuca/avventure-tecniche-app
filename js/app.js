@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131739';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131739';
-import { createCorso } from './corso.js?v=202612131739';
-import { createDoc } from './doc.js?v=202612131739';
-import { createPO } from './po.js?v=202612131739';
-import { createBudget } from './budget.js?v=202612131739';
-import { createEquipaggio } from './equipaggio.js?v=202612131739';
-import { createNumeri } from './numeri.js?v=202612131739';
-import { createSpunti } from './spunti.js?v=202612131739';
-import { createDomande } from './domande.js?v=202612131739';
+import { createClient } from './supabase.js?v=202612131752';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131752';
+import { createCorso } from './corso.js?v=202612131752';
+import { createDoc } from './doc.js?v=202612131752';
+import { createPO } from './po.js?v=202612131752';
+import { createBudget } from './budget.js?v=202612131752';
+import { createEquipaggio } from './equipaggio.js?v=202612131752';
+import { createNumeri } from './numeri.js?v=202612131752';
+import { createSpunti } from './spunti.js?v=202612131752';
+import { createDomande } from './domande.js?v=202612131752';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -509,7 +509,8 @@ async function viewCruscotto() {
   const riga = (c, col) => { const t = bg.tetti[c.codice]; const pv = bg.per[c.codice] || 0; const over = t != null && pv > t; const m = maestroDi(c.codice);
     const ab = c.stato === 'fatto' ? '<b style="color:var(--mint)">Consegnato</b>' : c.stato === 'corso' ? '<b style="color:var(--amber)">In corso</b>' : '<span class="muted">Non iniziato</span>';
     const nm = nMom[c.codice] || 0; const ct = capiTotC[c.codice] || 0; const co_ = capiOkC[c.codice] || 0;
-    const cel = (l, v) => `<div><small>${l}</small><span>${v}</span></div>`;
+    const TIP = { 'Abstract': 'La presentazione del corso per i ragazzi. Consegna entro il 31 gennaio.', 'Consegne fatte': 'Le 6 tappe del percorso: abstract, Scheda di Corso, scheda completa, squadra dei Capi Corso, prova alle OdP (Occasioni di Primavera), congelamento. Ogni quadratino pieno è una tappa fatta.', 'Capi Corso trovati': 'Capi Corso confermati («Ci sta») sul totale che serve: 2 per ogni istanza.', 'Giornata scritta': 'Quanti momenti il Maestro ha già inserito nel programma della giornata, in «Il corso».', 'Budget': 'Spesa prevista dai materiali inseriti, sul tetto di spesa del corso.', 'Piano B': 'Cosa si fa se il programma non regge (pioggia, meno ragazzi, un gioco che non decolla): scritto o no.', 'Aggiornato': "L'ultima volta che il Maestro ha lavorato sull'abstract o sul programma." };
+    const cel = (l, v) => `<div><small tabindex="0" data-tip="${esc(TIP[l.split(' ').slice(0, 2).join(' ')] || TIP[l] || '')}">${l}</small><span>${v}</span></div>`;
     return `<div class="czr"><div class="czt"><a href="#/corso" data-act="vaicorso" data-c="${c.codice}" class="ttc"><b style="color:${col}">${c.codice}</b> ${esc(c.nome)}</a><span class="czm">${m ? esc(m) : '<span class="muted">senza Maestro</span>'}</span><span class="ttl"><a href="#/scheda?c=${c.codice}">Abstract</a> · <a href="#/budget" data-act="vaibudget" data-c="${c.codice}">Budget</a></span></div>
       <div class="czg">${cel('Abstract', ab)}${cel('Consegne fatte', `<span class="sq">${Array.from({ length: 6 }, (_, j) => `<i style="${j < c.timbri ? `background:${col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span> ${c.timbri} su 6`)}${cel('Capi Corso trovati', `${co_} su ${ct}`)}${cel('Giornata scritta', nm ? `${nm} ${nm === 1 ? 'momento' : 'momenti'}` : '<span class="muted">vuota</span>')}${cel('Budget', `<span style="${over ? 'color:var(--coral);font-weight:800' : ''}">${BD.fmtE(pv)} su ${t != null ? BD.fmtE(t) : '—'}</span>`)}${cel('Piano B', pbOk.has(c.codice) ? 'scritto' : '<span class="muted">manca</span>')}${cel('Aggiornato', `<span class="muted">${eta(ult[c.codice])}</span>`)}</div></div>`; };
   const tutti = `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Tutti i corsi</h2><span class="muted" style="font-size:13px;font-weight:700">Budget previsto ${BD.fmtE(spesaTot)} su ${BD.fmtE(tettoTot)} di tetto</span></div>
