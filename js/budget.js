@@ -21,21 +21,18 @@ export function createBudget({ sb, esc, toast }) {
   }
   const li = (arr) => (arr.length ? `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="note" style="margin:0">Niente di particolare.</p>');
 
-  function speseHtml() {
+  function calcSpese() {
     const t = B.bud?.tetto != null ? Number(B.bud.tetto) : null;
     const righe = B.mat.filter((m) => (m.nome || '').trim() && !m.da_casa).map((m) => ({ m, c: costoMat(m, B.z) }));
     const prev = righe.reduce((x, r) => x + (r.c ? r.c.euro : 0), 0);
-    const senza = righe.filter((r) => !r.c).length;
-    const left = t != null ? t - prev : null;
-    const rows = righe.map(({ m, c }) => `<div class="item bdrow"><div><b>${esc(m.nome)}</b><small>${c ? `${Math.round(c.pezzi * 100) / 100} pezzi in tutto il corso · € ${esc(String(m.costo_unitario).replace('.', ','))} l'uno` : 'manca il costo di un pezzo'}</small></div>
-      <b class="display" style="font-size:16px;${c ? '' : 'color:var(--muted)'}">${c ? fmtE(c.euro) : '—'}</b></div>`).join('');
-    return `<div class="bdhead"><div><small>PREVISTO</small><b style="color:var(--amber)">${fmtE(prev)}</b></div>
-      <div><small>${t != null ? 'DISPONIBILE' : 'TETTO'}</small><b style="color:${left != null && left < 0 ? 'var(--coral)' : 'var(--ink)'}">${t != null ? fmtE(left) : '—'}</b></div></div>
-      ${barHtml(0, prev, t || 0)}
-      ${left != null && left < 0 ? `<p class="note" style="color:var(--coral);font-weight:700;margin:6px 0 0">I materiali superano il tetto di ${fmtE(-left)}. Parlane con il tuo Responsabile di Contesto prima di comprare.</p>` : ''}
-      ${senza ? `<p class="note" style="margin:6px 0 0">Per ${senza} ${senza === 1 ? 'materiale manca' : 'materiali mancano'} il costo di un pezzo: il previsto è per difetto.</p>` : ''}
-      <div class="list" style="margin-top:14px">${rows || '<p class="note" style="margin:0">Ancora niente: i materiali che inserisci in «Il corso» compaiono qui con il loro costo.</p>'}</div>
-      <p class="note" style="margin:14px 0 0">Per aggiungere o cambiare un materiale vai in <a href="#/corso" style="color:var(--mint);font-weight:800">Il corso</a>.</p>`;
+    return { t, righe, prev, senza: righe.filter((r) => !r.c).length, left: t != null ? t - prev : null };
+  }
+  function speseHtml() {
+    const { righe, senza } = calcSpese();
+    const rows = righe.map(({ m, c }) => `<div class="bdl"><b>${esc(m.nome)}</b><span class="bde" style="${c ? '' : 'color:var(--muted)'}">${c ? fmtE(c.euro) : '—'}</span><small>${c ? `${Math.round(c.pezzi * 100) / 100} pezzi in tutto il corso · € ${esc(String(m.costo_unitario).replace('.', ','))} l'uno` : 'manca il costo di un pezzo'}</small></div>`).join('');
+    return `${senza ? `<p class="note" style="margin:0 0 8px">Per ${senza} ${senza === 1 ? 'materiale manca' : 'materiali mancano'} il costo di un pezzo: il previsto è per difetto.</p>` : ''}
+      <div class="bdls">${rows || '<p class="note" style="margin:0">Ancora niente: i materiali che inserisci in «Il corso» compaiono qui con il loro costo.</p>'}</div>
+      <p class="note" style="margin:12px 0 0">Per aggiungere o cambiare un materiale vai in <a href="#/corso" style="color:var(--mint);font-weight:800">Il corso</a>.</p>`;
   }
 
   async function load(code) {
@@ -47,16 +44,29 @@ export function createBudget({ sb, esc, toast }) {
 
   async function view(code, scope, selector, nome) {
     await load(code);
-    const b = B.bud; const t = b?.tetto;
+    const b = B.bud; const { t, prev, left } = calcSpese();
     const nRag = B.z ? Math.round(Number(B.z.ragazzi_per_istanza) * B.z.istanze_base * B.z.giorni) : 0;
-    const figs = t != null
-      ? `<div class="bdhead"><div><small>A RAGAZZO</small><b>${fmtE(b.per_ragazzo)}</b>${b.classe ? `<em>classe ${esc(b.classe)} · ${nRag ? `su ${nRag} presenze` : ''}</em>` : (nRag ? `<em>su ${nRag} ragazzi in 6 giorni</em>` : '')}</div><div><small>PER ISTANZA</small><b>${fmtE(b.per_istanza)}</b>${B.z ? `<em>su ${B.z.istanze} istanze, tutti i giorni</em>` : ''}</div><div><small>TOTALE DEL CORSO</small><b class="amber">${fmtE(t)}</b><em>il tetto massimo</em></div></div>
-         <p class="note" style="margin:8px 0 0">È il <b>tetto massimo di spesa</b> del corso e vale per <b>tutte le istanze e tutti i giorni</b>, non per una giornata.</p>`
+    const quadro = t != null
+      ? `<div class="bdhead"><div><small>TETTO DEL CORSO</small><b class="amber">${fmtE(t)}</b></div><div><small>PREVISTO</small><b>${fmtE(prev)}</b></div><div><small>DISPONIBILE</small><b style="color:${left < 0 ? 'var(--coral)' : 'var(--mint)'}">${fmtE(left)}</b></div></div>
+         ${barHtml(0, prev, t)}
+         ${left < 0 ? `<p class="note" style="color:var(--coral);font-weight:700;margin:8px 0 0">I materiali superano il tetto di ${fmtE(-left)}. Parlane con il tuo Responsabile di Contesto prima di comprare.</p>` : ''}
+         <p class="bdmini"><span>A ragazzo <b>${fmtE(b.per_ragazzo)}</b>${nRag ? ` su ${nRag} presenze` : ''}</span><span>Per istanza <b>${fmtE(b.per_istanza)}</b>${B.z ? ` (${B.z.istanze} istanze)` : ''}</span></p>
+         <p class="note" style="margin:6px 0 0;font-size:13px">Il tetto vale per <b>tutte le istanze e tutti i giorni</b>, non per una giornata. Il previsto si calcola dai materiali di «Il corso».</p>`
       : `<p class="note" style="font-size:15px;margin:0">Per questo corso non c'è un budget assegnato.</p>`;
-    return `${selector}<div><div class="kicker">Il tetto</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Il budget di ${esc(nome)}: <span class="amber">quanto puoi spendere</span></h1></div>
-    <section class="panel"><h2 class="h2" style="margin-bottom:12px">Quanto hai a disposizione</h2>${figs}</section>
-    <section class="panel bdcols"><div><h3 class="h3">Incluso</h3>${li(b?.incluso || [])}</div><div><h3 class="h3">Escluso</h3>${li(b?.escluso || [])}</div></section>
-    <section class="panel" id="bdspese"><h2 class="h2" style="margin-bottom:12px">Quanto prevedi di spendere</h2><div id="bdbody">${speseHtml()}</div></section>`;
+    return `${selector}<div><div class="kicker">Il tetto</div><h1 class="display h1" style="font-size:clamp(28px,3.6vw,40px);margin-top:10px">Il budget di ${esc(nome)}</h1></div>
+    <section class="panel">${quadro}</section>
+    <section class="panel" id="bdspese"><h2 class="h2" style="font-size:20px;margin-bottom:10px">Dove va la spesa prevista</h2><div id="bdbody">${speseHtml()}</div></section>
+    <details class="panel bdcopre"><summary><h2 class="h2" style="font-size:18px;display:inline">Cosa copre il tetto</h2></summary><div class="bdcols" style="margin-top:12px"><div><h3 class="h3">Incluso</h3>${li(b?.incluso || [])}</div><div><h3 class="h3">Escluso</h3>${li(b?.escluso || [])}</div></div></details>`;
+  }
+
+  /* spesa prevista e tetto di ogni corso, per il cruscotto */
+  async function riepilogo() {
+    const [a, b, z] = await Promise.all([sb.from('budget_corso').select('corso,tetto'), sb.from('materiali').select('corso,quantita,base,riutilizzabile,costo_unitario,da_casa'), sb.from('corsi').select('codice,istanze,ragazzi_per_istanza,pattuglie_per_istanza,giorni')]);
+    if (a.error || b.error || z.error) return { per: {}, tetti: {} };
+    const tetti = Object.fromEntries((a.data || []).map((x) => [x.corso, x.tetto == null ? null : Number(x.tetto)]));
+    const zz = Object.fromEntries((z.data || []).map((x) => [x.codice, x]));
+    const per = {}; (b.data || []).forEach((r) => { const c = costoMat(r, zz[r.corso]); if (c) per[r.corso] = (per[r.corso] || 0) + c.euro; });
+    return { per, tetti };
   }
 
   async function cruscotto(corsi) {
@@ -74,5 +84,5 @@ export function createBudget({ sb, esc, toast }) {
   }
 
   function bind() { /* il budget è in sola lettura: i materiali si scrivono in «Il corso» */ }
-  return { view, cruscotto, bind, code: () => B.code };
+  return { view, cruscotto, riepilogo, fmtE, bind, code: () => B.code };
 }

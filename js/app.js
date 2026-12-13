@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131638';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131638';
-import { createCorso } from './corso.js?v=202612131638';
-import { createDoc } from './doc.js?v=202612131638';
-import { createPO } from './po.js?v=202612131638';
-import { createBudget } from './budget.js?v=202612131638';
-import { createEquipaggio } from './equipaggio.js?v=202612131638';
-import { createNumeri } from './numeri.js?v=202612131638';
-import { createSpunti } from './spunti.js?v=202612131638';
-import { createDomande } from './domande.js?v=202612131638';
+import { createClient } from './supabase.js?v=202612131656';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131656';
+import { createCorso } from './corso.js?v=202612131656';
+import { createDoc } from './doc.js?v=202612131656';
+import { createPO } from './po.js?v=202612131656';
+import { createBudget } from './budget.js?v=202612131656';
+import { createEquipaggio } from './equipaggio.js?v=202612131656';
+import { createNumeri } from './numeri.js?v=202612131656';
+import { createSpunti } from './spunti.js?v=202612131656';
+import { createDomande } from './domande.js?v=202612131656';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -179,7 +179,8 @@ async function saveScheda(patch, immediate) {
 const DESC = {
   isola: "Il campo a colpo d'occhio: 24 corsi sull'isola. Passa sopra un'isola per sapere cos'è, cliccala per aprire l'abstract.",
   numeri: 'Quanti ragazzi arrivano, in quante pattuglie e per quante ore. Servono per progettare il corso su misura.',
-  equipaggio: "Chi c'è a bordo: Responsabili e Maestri, con foto, carta d'imbarco e contatti. Qui ti presenti agli altri.",
+  equipaggio: "Chi c'è a bordo: Responsabili e Maestri, con foto, presentazione e contatti. Cerca per nome, sezione o corso.",
+  carta: "Come ti presenti agli altri: una foto e tre righe, che gli altri leggono nell'equipaggio.",
   ambiti: 'I tre contesti del campo, come funziona la giornata in ciascuno e chi li segue.',
   vademecum: 'Cosa fare e a chi chiedere, per situazione. Il dettaglio sta nelle pagine dell\'app.',
   spunti: 'Idee e provocazioni per progettare il corso. Prendi quello che ti serve.',
@@ -190,20 +191,42 @@ const DESC = {
   budget: 'Quanto puoi spendere per il tuo corso. La spesa prevista si calcola da sola dai materiali che inserisci in «Il corso».',
   calendario: 'Le scadenze e le tappe del cammino fino al campo.',
   riunioni: 'Gli incontri online: cosa si fa in ciascuno.',
-  rubrica: 'Telefoni ed email di tutti, a portata di mano.',
   domande: 'Quello che non puoi decidere da solo: scrivilo qui, avvisiamo il Responsabile di Contesto. Dopo 5 giorni lavorativi sale ai Responsabili AT.',
   cruscotto: "Come va l'arcipelago: schede, corsi presi, dove serve una mano.",
   persone: 'Chi ha un ruolo nell’app, e chi aspetta di essere ammesso.',
 };
+const DESC_R = {
+  scheda: "L'abstract del corso scelto, come lo leggeranno i ragazzi. Scegli il corso dal menu qui sotto.",
+  corso: 'Il corso scelto: momenti, time table, attività, materiali e Piano B. Scegli il corso dal menu qui sotto.',
+  capi: 'La squadra dei Capi Corso del corso scelto.',
+  budget: 'Il tetto del corso scelto e la spesa prevista, calcolata dai materiali del Maestro.',
+  domande: 'Le domande dei Maestri: rispondi, oppure giràle ai Responsabili AT.',
+  cruscotto: 'Le consegne da leggere, i corsi uno per uno e dove serve una spinta.',
+};
 function header(route) {
   const p = S.profilo;
   const maestro = p.ruolo === 'maestro';
-  const groups = [
-    ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Gli approdi', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
-    ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il portolano', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
-    ['cantiere', 'Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Attività, time table, materiali'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spesa prevista'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
-    ['tappe', 'Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa in ciascuna']]],
-    ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() || ruolo() === 'settore' ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
+  const G = {
+    isola: ["L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Gli approdi', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['carta', "La mia carta d'imbarco", 'Come ti presenti agli altri']]],
+    rotta: ['La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il portolano', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
+    cantiere: ['Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Attività, time table, materiali'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spesa prevista'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
+    tappe: ['Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa in ciascuna']]],
+  };
+  /* i Responsabili non hanno un diario: leggono il lavoro dei Maestri, corso per corso */
+  const corsi = (voci) => ['I corsi', voci.map((r) => ({ scheda: ['scheda', "L'abstract", 'Cosa leggeranno i ragazzi'], corso: ['corso', 'Il corso', 'Time table, attività, materiali'], capi: ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], budget: ['budget', 'Il budget', 'Tetto e spesa prevista'] })[r])];
+  const rt = (voci) => ['La rotta', G.rotta[1].filter((x) => voci.includes(x[0]))];
+  const eq = ['equipaggio', "L'equipaggio", 'Chi c\'è a bordo, con i contatti'];
+  const groups = maestro ? [
+    ['isola', ...G.isola], ['rotta', ...G.rotta], ['cantiere', ...G.cantiere], ['tappe', ...G.tappe], ['plancia', 'La plancia', [eq]],
+  ] : p.ruolo === 'admin' ? [
+    ['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], ['domande', 'Le domande', 'Quelle salite fino a voi'], eq, ['persone', 'Le persone', 'Chi ha un ruolo']]],
+    ['cantiere', ...corsi(['scheda', 'corso', 'capi', 'budget'])], ['isola', ...G.isola], ['rotta', ...G.rotta], ['tappe', ...G.tappe],
+  ] : p.ruolo === 'ambito' ? [
+    ['plancia', 'La plancia', [['cruscotto', 'Il tuo contesto', 'I corsi, le consegne da leggere'], ['domande', 'Le domande', 'Dei Maestri del tuo contesto'], eq]],
+    ['cantiere', ...corsi(['scheda', 'corso', 'capi', 'budget'])], ['isola', ...G.isola], ['rotta', ...rt(['ambiti', 'vademecum', 'po'])], ['tappe', ...G.tappe],
+  ] : [
+    ['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], eq, ['persone', 'Le persone', 'Chi ha un ruolo']]],
+    ['cantiere', ...corsi(['scheda', 'corso', 'budget'])], ['isola', ...G.isola], ['rotta', ...rt(['ambiti', 'vademecum'])], ['tappe', ...G.tappe],
   ];
   const links = groups;
   let chip;
@@ -434,9 +457,9 @@ function viewRiunioni() {
     const steps = (a.come || '').split('\n').map((x) => x.trim()).filter(Boolean);
     return `<div class="sc ${a.tipo || ''}"><div class="sct"><b>${hm(da)}</b><small>${d}'</small></div><div class="scb"><small class="tg">${LAB[a.tipo] || ''}</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:13px">${esc(a.testo)}</span>${steps.length ? `<ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}${a.esce ? `<p class="note" style="margin:0;font-size:13px"><b>Ne esce:</b> ${esc(a.esce)}</p>` : ''}</div></div>`; }).join(''); };
   const tot = (r) => r.riunione_attivita.reduce((x, a) => x + (a.durata_min || 10), 0);
-  return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le cinque <span class="amber">riunioni</span></h1><p class="note" style="margin:10px 0 0;max-width:640px">Ogni riunione dura circa 2 ore e ha una scaletta consigliata: ordine, tempi e passi. Le riunioni non hanno una data, le scadenze sì: sono nel calendario.</p></div><div class="list" style="gap:18px">${S.ri.map((r) => `<section class="panel" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2 class="h2">${esc(r.titolo)}</h2><span class="pill" style="background:var(--amber);color:#0b1026">${esc(r.verso || '')}</span></div>
-  <p class="note" style="font-size:14px;margin:0"><b>Obiettivo.</b> ${esc(r.obiettivo)}</p><p class="note" style="margin:0"><b>Cosa deve uscirne.</b> ${esc(r.attesi)}</p>${r.se_non_succede ? `<p class="note" style="margin:0"><b>Se non succede.</b> ${esc(r.se_non_succede)}</p>` : ''}
-  <div class="kicker" style="color:var(--muted);margin-top:4px">La scaletta consigliata · ${tot(r)} minuti</div><div class="scal">${riga(r)}</div></section>`).join('')}</div>`;
+  return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le cinque <span class="amber">riunioni</span></h1><p class="note" style="margin:10px 0 0;max-width:640px">Ogni riunione dura circa 2 ore e ha una scaletta consigliata: ordine, tempi e passi. Le riunioni non hanno una data, le scadenze sì: sono nel calendario. Clicca una riunione per aprirla.</p></div><div class="list" style="gap:12px">${S.ri.map((r, n) => `<details class="panel riu"><summary><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 14px;align-items:baseline"><h2 class="h2" style="font-size:20px">${esc(r.titolo)}</h2><span style="display:flex;gap:10px;align-items:center"><span class="pill" style="background:var(--amber);color:#0b1026">${esc(r.verso || '')}</span><span class="muted" style="font-size:13px;font-weight:700">${tot(r)} min</span><i class="chev" aria-hidden="true">▾</i></span></div></summary>
+  <div style="display:flex;flex-direction:column;gap:14px;margin-top:14px"><p class="note" style="font-size:14px;margin:0"><b>Obiettivo.</b> ${esc(r.obiettivo)}</p><p class="note" style="margin:0"><b>Cosa deve uscirne.</b> ${esc(r.attesi)}</p>${r.se_non_succede ? `<p class="note" style="margin:0"><b>Se non succede.</b> ${esc(r.se_non_succede)}</p>` : ''}
+  <div class="kicker" style="color:var(--muted);margin-top:4px">La scaletta consigliata · ${tot(r)} minuti</div><div class="scal">${riga(r)}</div></div></details>`).join('')}</div>`;
 }
 
 function viewCalendario() {
@@ -461,7 +484,7 @@ async function viewCruscotto() {
   const sup = ruolo() === 'ambito';
   const arc = sup ? S.arc.filter((c) => c.ambito === S.profilo.ambito) : S.arc; /* il supervisore vede solo il suo ambito */
   const mine = new Set(arc.map((c) => c.codice));
-  const [pr, cp, co, cn] = await Promise.all([sb.from('profili').select('*'), sb.from('capi_corso').select('stato,corso'), sb.from('corsi').select('codice,capi_corso'), sb.from('consegne').select('*')]);
+  const [pr, cp, co, cn, mo, qu, sc, bg] = await Promise.all([sb.from('profili').select('*'), sb.from('capi_corso').select('stato,corso'), sb.from('corsi').select('codice,capi_corso'), sb.from('consegne').select('*'), sb.from('momenti').select('corso,aggiornato_il'), sb.from('corso_quadro').select('corso,piano_b'), sb.from('schede').select('corso,aggiornata_il'), BD.riepilogo()]);
   if (!cn.error) S.cons = cn.data || [];
   const profili = pr.data || []; const capi = (cp.data || []).filter((c) => mine.has(c.corso));
   const capiTot = (co.data || []).filter((c) => mine.has(c.codice)).reduce((s, c) => s + (c.capi_corso || 0), 0) || arc.length * 6;
@@ -475,14 +498,31 @@ async function viewCruscotto() {
   const senza = arc.filter((c) => !c.preso).length; const fermi = arc.filter((c) => c.preso && c.timbri === 0).length;
   const pend = profili.filter((p) => !p.approvato).length;
   const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma gli approdi non hanno timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna dell'abstract è fra ${daysTo(prox.data)} giorni: oggi ${fatte} abstract su ${arc.length}.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
-  return `<div><div class="kicker">Torre di controllo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
+  const eta = (v) => { if (!v) return '—'; const g = Math.floor((Date.now() - new Date(v)) / 86400000); return g <= 0 ? 'oggi' : g === 1 ? 'ieri' : g < 14 ? g + ' giorni fa' : Math.floor(g / 7) + ' settimane fa'; };
+  const ult = {}; [...(mo.data || []).map((x) => [x.corso, x.aggiornato_il]), ...(sc.data || []).map((x) => [x.corso, x.aggiornata_il])].forEach(([c, d]) => { if (d && (!ult[c] || d > ult[c])) ult[c] = d; });
+  const pbOk = new Set((qu.data || []).filter((q) => (Array.isArray(q.piano_b) ? q.piano_b : []).some((r) => (r.a || '').trim())).map((q) => q.corso));
+  const nMom = {}; (mo.data || []).forEach((x) => { nMom[x.corso] = (nMom[x.corso] || 0) + 1; });
+  const capiTotC = Object.fromEntries((co.data || []).map((x) => [x.codice, x.capi_corso || 0]));
+  const capiOkC = {}; capi.filter((x) => x.stato === 'Ci sta').forEach((x) => { capiOkC[x.corso] = (capiOkC[x.corso] || 0) + 1; });
+  const maestroDi = (code) => { const m = profili.find((x) => x.ruolo === 'maestro' && x.approvato && x.corso === code); return m ? `${m.nome || ''} ${m.cognome || ''}`.trim() : ''; };
+  const spesaTot = arc.reduce((x, c) => x + (bg.per[c.codice] || 0), 0); const tettoTot = arc.reduce((x, c) => x + (bg.tetti[c.codice] || 0), 0);
+  const riga = (c, col) => { const t = bg.tetti[c.codice]; const pv = bg.per[c.codice] || 0; const over = t != null && pv > t; const m = maestroDi(c.codice);
+    const ab = c.stato === 'fatto' ? '<span class="pillst ttp" style="color:var(--mint);border-color:var(--mint)">CONSEGNATO</span>' : c.stato === 'corso' ? '<span class="pillst ttp" style="color:var(--amber);border-color:var(--amber)">IN CORSO</span>' : '<span class="muted">—</span>';
+    return `<tr><td><a href="#/corso" data-act="vaicorso" data-c="${c.codice}" class="ttc"><b style="color:${col}">${c.codice}</b> ${esc(c.nome)}</a></td><td>${m ? esc(m) : '<span class="muted">senza Maestro</span>'}</td><td>${ab}</td>
+      <td><span class="sq">${Array.from({ length: 6 }, (_, j) => `<i style="${j < c.timbri ? `background:${col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></td>
+      <td>${capiOkC[c.codice] || 0}/${capiTotC[c.codice] || 0}</td><td>${nMom[c.codice] || 0}</td><td style="${over ? 'color:var(--coral);font-weight:800' : ''}">${BD.fmtE(pv)}<span class="muted"> / ${t != null ? BD.fmtE(t) : '—'}</span></td>
+      <td>${pbOk.has(c.codice) ? '✓' : '<span class="muted">—</span>'}</td><td class="muted">${eta(ult[c.codice])}</td>
+      <td class="ttl"><a href="#/scheda?c=${c.codice}">Abstract</a> · <a href="#/budget" data-act="vaibudget" data-c="${c.codice}">Budget</a></td></tr>`; };
+  const tutti = `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Tutti i corsi</h2><span class="muted" style="font-size:13px;font-weight:700">Spesa prevista ${BD.fmtE(spesaTot)} su ${BD.fmtE(tettoTot)} di tetto · clicca un corso per aprirlo</span></div>
+    <div class="ttw"><table class="tt"><thead><tr><th>Corso</th><th>Maestro</th><th>Abstract</th><th>Approdi</th><th>Capi</th><th>Momenti</th><th>Spesa / tetto</th><th>Piano B</th><th>Ultima modifica</th><th></th></tr></thead>
+    ${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<tbody><tr class="ttg"><td colspan="10" style="color:${i.col}">${i.nome.toUpperCase()}</td></tr>${S.arc.filter((c) => c.ambito === i.k).map((c) => riga(c, i.col)).join('')}</tbody>`).join('')}</table></div></section>`;
+  return `<div><div class="kicker">${sup ? `Il tuo contesto · ${esc(S.profilo.ambito || '')}` : 'Torre di controllo'}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
   <section class="kpis">${kp.map(([n, v, t, c]) => `<div class="panel kpi"><small>${n}</small><b style="color:${c}">${v}<span style="font-size:20px;color:#7f88bf"> /${t}</span></b><div class="bar" style="height:8px"><i style="width:${v / t * 100}%;background:${c}"></i></div></div>`).join('')}</section>
   ${consegneBox(arc, mine)}
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza, ${capiTot} in tutto · si chiude il 31 marzo</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / (capiTot || 1) * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
-  <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px"><h2 class="h2">Approdi, corso per corso</h2><span class="muted" style="font-size:12px;font-weight:700">Un quadratino per timbro</span></div>
-  <div class="grid3">${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 6 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
+  ${tutti}
   ${spinte.length ? `<section class="panel" style="background:var(--coral);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Da guardare oggi</div><h2 class="display" style="font-size:22px;margin:8px 0 12px">Dove serve una spinta</h2><div class="list">${spinte.map(([t, x]) => `<div class="item" style="background:rgba(11,16,38,.12);justify-content:flex-start;gap:14px"><span class="pill" style="background:#0b1026;color:var(--amber)">${t}</span><b style="font-size:14px">${esc(x)}</b></div>`).join('')}</div></section>` : ''}
-  ${await BD.cruscotto(arc)}`;
+`;
 }
 
 async function viewPersone() {
@@ -515,7 +555,7 @@ async function render(soft) {
     if (S.ob.mode === 'scelta' && !S.ob.liberi.length) S.ob.liberi = (await sb.rpc('corsi_liberi')).data || [];
     S.lastRoute = null; app.innerHTML = viewOnboarding(); return;
   }
-  const route = (location.hash.replace(/^#\//, '') || 'isola').split('?')[0];
+  let route = (location.hash.replace(/^#\//, '') || (isGdl() ? 'cruscotto' : 'isola')).split('?')[0]; if (route === 'rubrica') route = 'equipaggio';
   /* soft: dopo un'azione dentro la pagina non si butta via tutto (niente lampo blu): si tiene la pagina e si cambia solo il contenuto quando è pronto */
   const keep = soft !== false && S.lastRoute === route && $('#main') && app.querySelector('.wrap'); S.lastRoute = route;
   if (!keep) app.innerHTML = `<div class="wrap">${header(route)}<main id="main"><p class="note">Carico…</p></main></div>`;
@@ -562,9 +602,10 @@ async function render(soft) {
     else if (route === 'calendario') main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await gb('calendario')}${viewCalendario()}</div>`;
     else if (route === 'cruscotto' && isGdl()) main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewCruscotto()}</div>`;
     else if (route === 'persone' && (isAdmin() || ruolo() === 'settore')) { main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await viewPersone()}</div>`; if (!isAdmin()) lockMain(main); }
-    else if (route === 'rubrica') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.rubrica()}</div>`; }
+    else if (route === 'carta') { await EQ.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${EQ.carta()}</div>`; }
     else main.innerHTML = viewSoon(route);
-    if (DESC[route] && route !== 'isola') { const h1 = main.querySelector('h1'); if (h1 && !main.querySelector('.pdesc')) h1.insertAdjacentHTML('afterend', `<p class="pdesc">${esc(DESC[route])}</p>`); }
+    const dsc = ruolo() !== 'maestro' && DESC_R[route] ? DESC_R[route] : DESC[route];
+    if (dsc && route !== 'isola') { const h1 = main.querySelector('h1'); if (h1 && !main.querySelector('.pdesc')) h1.insertAdjacentHTML('afterend', `<p class="pdesc">${esc(dsc)}</p>`); }
   } catch (e) { main.innerHTML = `<p class="err">Qualcosa non va: ${esc(errMsg(e))}</p>`; }
 }
 
@@ -720,6 +761,7 @@ document.addEventListener('click', async (e) => {
     S.arc = (await sb.rpc('arcipelago')).data || S.arc; await render(true); return;
   }
   if (a === 'vaicorso') { S.czCode = b.dataset.c; location.hash = '#/corso'; return; }
+  if (a === 'vaibudget') { S.czCode = b.dataset.c; location.hash = '#/budget'; return; }
   if (a === 'approva') {
     const row = b.closest('[data-uid]'); const r = $('[data-r]', row).value; const am = $('[data-a]', row).value; const co = $('[data-c]', row).value;
     if (r === 'maestro' && !co) return toast('Scegli il corso');

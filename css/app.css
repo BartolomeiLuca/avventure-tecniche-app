@@ -436,3 +436,37 @@ dialog.spdlg::backdrop{background:rgba(5,8,25,.72)}
 .sc.apertura .tg,.sc.chiusura .tg{color:var(--mint)}
 .sc.intermedia .tg{color:var(--amber)}
 @media(max-width:520px){.sc{grid-template-columns:58px 1fr;gap:10px}}
+
+.eqr[hidden]{display:none}
+.eqtog{display:inline-flex;gap:4px;padding:4px;border-radius:99px;border:1px solid var(--line2);align-self:flex-start}
+.eqtog button{border:0;background:transparent;color:var(--soft);font:inherit;font-weight:800;font-size:13px;padding:8px 16px;border-radius:99px;cursor:pointer}
+.eqtog button.on{background:var(--amber);color:#0b1026}
+#eq-carte[hidden],#eq-elenco[hidden]{display:none!important}
+
+.bdhead b{font-size:clamp(20px,2.6vw,28px)}
+.bdmini{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 0;font-size:13px;color:var(--soft)}
+.bdmini b{color:var(--ink)}
+.bdls{display:flex;flex-direction:column}
+.bdl{display:grid;grid-template-columns:1fr auto;gap:1px 14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.bdl:last-child{border-bottom:0}
+.bdl small{grid-column:1;color:var(--muted);font-size:12px}
+.bdl .bde{grid-row:1;grid-column:2;font-family:var(--display);font-weight:800}
+.bdcopre summary,details.riu>summary{cursor:pointer;list-style:none}
+.bdcopre summary::-webkit-details-marker,details.riu>summary::-webkit-details-marker{display:none}
+.bdcopre summary::after{content:'▾';float:right;color:var(--muted)}
+.bdcopre[open] summary::after{content:'▴'}
+
+details.riu>summary .chev{font-style:normal;color:var(--muted);transition:transform .15s}
+details.riu[open]>summary .chev{transform:rotate(180deg)}
+details.riu>summary:focus-visible{outline:2px solid var(--amber);outline-offset:6px;border-radius:8px}
+.ttw{overflow-x:auto;margin-top:12px}
+.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+.tt th{text-align:left;font-size:10px;letter-spacing:.1em;font-weight:800;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.tt td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tt tbody tr:not(.ttg):hover td{background:rgba(255,255,255,.04)}
+.tt .ttg td{font-family:var(--display);font-size:12px;letter-spacing:.12em;padding-top:16px;border-bottom:2px solid var(--line2)}
+.tt .ttc{color:var(--ink);text-decoration:none;font-weight:700}
+.tt .ttc:hover{text-decoration:underline}
+.tt .ttl{white-space:nowrap}.tt .ttl a{color:var(--mint);font-weight:800}
+.tt .sq{display:inline-flex;gap:3px}.tt .sq i{width:10px;height:10px;border-radius:3px;display:block}
+.ttp.pillst{font-size:10px;font-weight:800;letter-spacing:.08em;border:1px solid;border-radius:99px;padding:2px 8px;white-space:nowrap}

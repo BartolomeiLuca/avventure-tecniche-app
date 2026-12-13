@@ -41,7 +41,7 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
 
   function miaHtml() {
     const m = E.mine; const row = E.rows.find((r) => r.user_id === m.user_id) || { nome: me().nome, cognome: me().cognome, foto_path: m.foto_path };
-    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">La carta d\'imbarco</h2></div></div>
+    return `<section class="panel form"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div class="eqh">${bollo({ ...row, foto_path: m.foto_path }, true)}<div><h2 class="h2">Presentati</h2></div></div>
       <div class="row" style="gap:10px"><button class="btn alt sm" type="button" data-eqact="foto">${m.foto_path ? 'Cambia foto' : 'Aggiungi una foto'}</button>${m.foto_path ? '<button class="btn alt sm" type="button" data-eqact="togli">Togli</button>' : ''}<input type="file" id="eq-file" accept="image/*" hidden></div></div>
       ${CAMPI.map(([k, t, h]) => `<div class="fld"><label for="eq-${k}">${t}</label><textarea id="eq-${k}" rows="2" maxlength="400" data-eqf="${k}" placeholder="${esc(h)}">${esc(m[k] || '')}</textarea></div>`).join('')}
       <span class="save" id="eqsave" aria-live="polite">Salvato in automatico</span></section>`;
@@ -62,19 +62,30 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
       return `<section class="eqsec"><h2 class="kicker" style="color:${a.col};border-bottom:2px solid ${a.col};padding-bottom:6px">${n.toUpperCase()}</h2><div class="eqgrid">${rows.map(card).join('')}</div>${liberi.length ? `<p class="note" style="margin:10px 0 0">Corsi ancora senza Maestro: ${liberi.map((c) => `<b>${esc(c.codice)}</b> ${esc(c.nome)}`).join(' · ')}</p>` : ''}</section>`; }).join('');
     const ordR = { settore: 0, admin: 1, ambito: 2 }; const ordA = { Erranti: 0, Avamposto: 1, Crocevia: 2 };
     const coord = E.rows.filter((r) => r.ruolo !== 'maestro').sort((a, b) => (ordR[a.ruolo] ?? 9) - (ordR[b.ruolo] ?? 9) || (ordA[a.ambito] ?? 9) - (ordA[b.ambito] ?? 9));
-    return `<div><div class="kicker">Chi c'è a bordo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">L'<span class="amber">equipaggio</span></h1></div>
-      ${miaHtml()}
-      ${coord.length ? `<section class="eqsec"><h2 class="kicker" style="color:var(--muted);border-bottom:2px solid var(--line2);padding-bottom:6px">RESPONSABILI</h2><div class="eqgrid">${coord.map(card).join('')}</div></section>` : ''}
+    const m = E.mine || {}; const vuota = !(m.perche || m.posso || m.cerco);
+    return `<div><div class="kicker">La plancia</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">L'<span class="amber">equipaggio</span></h1></div>
+      ${vuota ? `<section class="panel softmint" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span><b>La tua carta d'imbarco è ancora vuota.</b> Gli altri leggono qui chi sei: bastano tre righe.</span><a class="btn sm" href="#/carta">Compilala</a></section>` : ''}
+      <div class="eqtog" role="group" aria-label="Come vuoi vederli"><button type="button" class="on" data-eqview="carte">Le carte</button><button type="button" data-eqview="elenco">Elenco con contatti</button></div>
       <div class="fld" style="max-width:360px"><label for="eq-q">Cerca</label><input id="eq-q" type="search" placeholder="Nome, sezione o corso" autocomplete="off"></div>
-      ${sezioni}${gemelliHtml()}
+      <div id="eq-carte" style="display:flex;flex-direction:column;gap:22px">
+      ${coord.length ? `<section class="eqsec"><h2 class="kicker" style="color:var(--muted);border-bottom:2px solid var(--line2);padding-bottom:6px">RESPONSABILI</h2><div class="eqgrid">${coord.map(card).join('')}</div></section>` : ''}
+      ${sezioni}${gemelliHtml()}</div>
+      <div id="eq-elenco" hidden>${elenco()}</div>
       <p class="note">Qui compaiono solo le persone approvate.</p>`;
   }
 
-  function rubrica() {
+  function elenco() {
     const ruoli = { admin: 'Responsabile AT', ambito: 'Responsabile di Contesto', settore: 'Responsabile Settore' };
     const ord = [...E.rows].sort((a, b) => (a.ruolo === 'maestro') - (b.ruolo === 'maestro') || nomeC(a).localeCompare(nomeC(b), 'it'));
-    const rows = ord.map((r) => `<div><b>${esc(nomeC(r))}</b><span class="note" style="font-size:13px;margin:0">${r.ruolo === 'maestro' ? esc((r.corso || '') + ' ' + (arc.find((c) => c.codice === r.corso)?.nome || '')) : esc(ruoli[r.ruolo] || '') + (r.ruolo === 'ambito' ? ' · ' + esc(r.ambito || '') : '')}</span><span style="font-size:14px">${contatti(r) || '<span class="note" style="margin:0">Nessun contatto indicato</span>'}</span></div>`).join('');
-    return `<div><div class="kicker">La plancia</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">La <span class="amber">rubrica</span></h1></div><div class="eqrub">${rows}</div>`;
+    const rows = ord.map((r) => { const c = arc.find((x) => x.codice === r.corso); const ruolo = r.ruolo === 'maestro' ? `${r.corso || ''} ${c?.nome || ''}` : (ruoli[r.ruolo] || '') + (r.ruolo === 'ambito' ? ' · ' + (r.ambito || '') : '');
+      return `<div class="eqr" data-q="${esc((nomeC(r) + ' ' + (r.sezione || '') + ' ' + ruolo).toLowerCase())}"><b>${esc(nomeC(r))}</b><span class="note" style="font-size:13px;margin:0">${esc(ruolo)}</span><span style="font-size:14px">${contatti(r) || '<span class="note" style="margin:0">Nessun contatto indicato</span>'}</span></div>`; }).join('');
+    return `<div class="eqrub">${rows}</div>`;
+  }
+
+  function carta() {
+    return `<div><div class="kicker">L'isola</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">La mia <span class="amber">carta d'imbarco</span></h1><p class="note" style="margin:10px 0 0;max-width:620px">È come ti presenti agli altri nell'equipaggio: una foto e tre righe. Si salva da sola. Telefono ed email sono quelli con cui ti sei registrato.</p></div>
+      ${miaHtml()}
+      <p><a class="btn alt sm" href="#/equipaggio">Guarda chi c'è a bordo</a></p>`;
   }
 
   async function save(patch) {
@@ -95,7 +106,7 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
   function bind(rerender) {
     document.addEventListener('input', (e) => {
       const t = e.target;
-      if (t.id === 'eq-q') { const q = t.value.trim().toLowerCase(); document.querySelectorAll('.eqc').forEach((c) => { c.hidden = !!q && !c.dataset.q.includes(q); }); return; }
+      if (t.id === 'eq-q') { const q = t.value.trim().toLowerCase(); document.querySelectorAll('.eqc, .eqr').forEach((c) => { c.hidden = !!q && !c.dataset.q.includes(q); }); return; }
       const k = t.dataset?.eqf; if (!k || t.type === 'checkbox') return;
       E.mine[k] = t.value; const s = document.getElementById('eqsave'); if (s) s.textContent = 'Salvo…';
       clearTimeout(E.timers[k]); E.timers[k] = setTimeout(() => save({ [k]: t.value }), 700);
@@ -112,6 +123,8 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
       }
     });
     document.addEventListener('click', async (e) => {
+      const v = e.target.closest('[data-eqview]');
+      if (v) { const el = v.dataset.eqview === 'elenco'; document.getElementById('eq-carte').hidden = el; document.getElementById('eq-elenco').hidden = !el; document.querySelectorAll('[data-eqview]').forEach((x) => x.classList.toggle('on', x === v)); return; }
       const b = e.target.closest('[data-eqact]'); if (!b) return;
       if (b.dataset.eqact === 'foto') document.getElementById('eq-file')?.click();
       if (b.dataset.eqact === 'togli') {
@@ -119,5 +132,5 @@ export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
       }
     });
   }
-  return { load, view, rubrica, bind };
+  return { load, view, carta, bind };
 }
