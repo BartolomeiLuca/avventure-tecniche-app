@@ -42,7 +42,7 @@ export function createDomande({ sb, esc, toast, me, arc }) {
       <p class="note">Appena la pubblichi arriva una mail al tuo Responsabile di Contesto. Se entro 5 giorni lavorativi nessuno risponde, sale ai Responsabili AT.</p>
       <div class="dqb"><button type="button" class="btn" data-dq="invia">Pubblica la domanda</button></div></section>` : '';
     const intro = maestro ? '' : `<p class="note">${ruolo === 'ambito' ? 'Qui trovi le domande dei Maestri dei tuoi corsi. Rispondi, oppure giràle ai Responsabili AT.' : ruolo === 'admin' ? 'Le domande salite perché senza risposta dopo 5 giorni lavorativi, o girate dai Responsabili di Contesto, sono in alto.' : 'Tutte le domande dei Maestri, in sola lettura.'}</p>`;
-    return `<div><div class="kicker">${maestro ? 'Il tuo cantiere' : 'Il cantiere'}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le domande <span class="amber">aperte</span></h1></div>
+    return `<div><div class="kicker">${maestro ? 'Il tuo diario di bordo' : 'Il diario di bordo'}</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le domande <span class="amber">aperte</span></h1></div>
       ${error ? `<p class="err">${esc(error.message)}</p>` : ''}${intro}${form}
       ${gruppo('salita', 'Salite ai Responsabili AT', 'Nessuna.')}${gruppo('aperta', 'In attesa di risposta', maestro ? 'Nessuna domanda in attesa.' : 'Nessuna in attesa.')}${gruppo('risposta', 'Con risposta', 'Ancora nessuna.')}`;
   }
