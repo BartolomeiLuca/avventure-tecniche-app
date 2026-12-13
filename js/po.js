@@ -106,7 +106,7 @@ export function createPO({ sb, esc, me }) {
     await load();
     await refreshCorsi();
     return `<div class="docbar"><div><div class="kicker">Specialità e prove</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le prove da cui <span class="amber">parte il corso</span></h1>
-      <p class="note" style="max-width:640px">Sono le prove nuove del Reparto, per area PEG. Servono per scegliere la specialità giusta e capire che cosa deve portarsi a casa un ragazzo.</p></div></div>
+      <p class="note" style="max-width:640px">Servono per scegliere la specialità giusta e capire che cosa deve portarsi a casa un ragazzo.</p></div></div>
     <div class="po-bar"><input id="po-q" type="search" placeholder="Cerca una specialità o una parola nelle prove…" value="${esc(F.q)}" autocomplete="off">
     <div class="po-f" id="po-f">${AREE.map(([a, col]) => `<button type="button" data-poarea="${esc(a)}" class="${F.area === a ? 'on' : ''}" style="--ac:${col}">${esc(a)}</button>`).join('')}</div>
     <div class="po-f" id="po-f2"><button type="button" data-potipo="verde" class="${F.tipo === 'verde' ? 'on' : ''}" style="--ac:#6bbf59">Verdi</button><button type="button" data-potipo="gialla" class="${F.tipo === 'gialla' ? 'on' : ''}" style="--ac:#f1d83a">Gialle</button></div>
