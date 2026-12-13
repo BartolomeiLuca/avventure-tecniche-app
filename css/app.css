@@ -394,11 +394,18 @@ dialog.spdlg::backdrop{background:rgba(5,8,25,.72)}
 .dqgt small{color:var(--muted);font-weight:600;font-size:15px}
 .panel .kicker+.fld{margin-top:10px}
 
-.guida{border:1px solid var(--line);border-radius:22px;background:var(--panel);overflow:hidden}
-.guida>summary{cursor:pointer;list-style:none;padding:18px 24px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.guida{border:1px solid var(--line);border-radius:16px;background:transparent;overflow:hidden}
+.guida>summary{cursor:pointer;list-style:none;padding:10px 16px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .guida>summary::-webkit-details-marker{display:none}
-.guida>summary b{font-family:var(--display);font-size:18px;color:var(--ink)}
-.guida>summary span{font-size:13px;color:var(--muted)}
-.guida>summary::after{content:'▾';margin-left:auto;color:var(--amber)}
-.guida[open]>summary::after{content:'▴'}
-.guida .doc{border:0;border-top:1px solid var(--line);border-radius:0;padding:22px 24px}
+.guida>summary::before{content:'ⓘ';color:var(--amber);font-size:15px}
+.guida>summary b{font-size:14px;color:var(--ink)}
+.guida>summary span{font-size:12px;color:var(--muted)}
+.guida>summary::after{content:'apri';margin-left:auto;font-size:12px;font-weight:800;color:var(--amber)}
+.guida[open]>summary::after{content:'chiudi'}
+.guida .doc{border:0;border-top:1px solid var(--line);border-radius:0;padding:20px 22px}
+.fh{margin-top:6px;font-size:13px}
+.fh summary{cursor:pointer;color:var(--amber);font-weight:800;list-style:none}
+.fh summary::-webkit-details-marker{display:none}
+.fh summary::before{content:'ⓘ ';}
+.fh div{margin-top:6px;color:var(--soft);line-height:1.5}
+.fh em{color:var(--muted)}
