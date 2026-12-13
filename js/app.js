@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131626';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131626';
-import { createCorso } from './corso.js?v=202612131626';
-import { createDoc } from './doc.js?v=202612131626';
-import { createPO } from './po.js?v=202612131626';
-import { createBudget } from './budget.js?v=202612131626';
-import { createEquipaggio } from './equipaggio.js?v=202612131626';
-import { createNumeri } from './numeri.js?v=202612131626';
-import { createSpunti } from './spunti.js?v=202612131626';
-import { createDomande } from './domande.js?v=202612131626';
+import { createClient } from './supabase.js?v=202612131630';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131630';
+import { createCorso } from './corso.js?v=202612131630';
+import { createDoc } from './doc.js?v=202612131630';
+import { createPO } from './po.js?v=202612131630';
+import { createBudget } from './budget.js?v=202612131630';
+import { createEquipaggio } from './equipaggio.js?v=202612131630';
+import { createNumeri } from './numeri.js?v=202612131630';
+import { createSpunti } from './spunti.js?v=202612131630';
+import { createDomande } from './domande.js?v=202612131630';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -130,7 +130,7 @@ function calcPronti(d, mom, mat, q) {
   if (!mom.length) sc.push('i momenti'); if (!mat.length) sc.push('i materiali'); if (!pb) sc.push('il Piano B'); if (len(q?.sicurezza_rischi) < 10) sc.push('i rischi');
   const senza = mat.filter((m) => len(m.nome) && !m.da_casa && (m.costo_unitario == null || m.costo_unitario === '')).length;
   const co = [...sc]; if (senza) co.push(senza === 1 ? 'il costo di 1 materiale' : `il costo di ${senza} materiali`); if (len(q?.benessere_note) < 10) co.push('il benessere');
-  return { abstract: crit(d).filter((x) => x[1] !== 2).map((x) => x[0].toLowerCase()), scheda: sc, completa: co };
+  return { abstract: crit(d).filter((x) => x[1] === 0).map((x) => x[0].toLowerCase()), scheda: sc, completa: co };
 }
 function approdi(code) {
   const d = S.scheda?.dati || {}; const pr = S.pronti || {};
@@ -402,7 +402,7 @@ function refreshScheda() {
   const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
   set('pct', Math.round(done / 8 * 100) + '%');
   const pb = $('#pbar'); if (pb) pb.style.width = done / 8 * 100 + '%';
-  set('msg', done === 8 ? 'Tutto l\'abstract è pronto: puoi consegnarlo.' : done >= 6 ? `Ci sei quasi. Ne mancano ${8 - done} e puoi consegnare.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
+  set('msg', done === 8 ? 'Tutto l\'abstract è pronto: puoi consegnarlo.' : cr.every((x) => x[1] >= 1) ? 'Ogni campo ha qualcosa: puoi consegnare. Rileggi quelli «Quasi»: sono un po\' brevi.' : done >= 6 ? `Ci sei quasi. Ne mancano ${8 - done} e puoi consegnare.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
   const ch = $('#checks'); if (ch) ch.innerHTML = cr.map(([n, s]) => `<div><span class="pill" style="background:${sty[s][1]}">${sty[s][0]}</span><span>${n}</span></div>`).join('');
   set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
   set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
@@ -412,7 +412,7 @@ function refreshScheda() {
   set('v-capacita', len(d.capacita) ? d.capacita : 'Da scrivere.');
   set('v-cornice', len(d.cornice) ? d.cornice : 'Dove, oggi, la nostra pattuglia è stata coraggiosa insieme?');
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
-  const tb = $('#timbra'); if (tb) { const gia = consDone(S.schedaCorso, 'abstract'); tb.disabled = !canWrite(S.schedaCorso) || done < 8 || gia; tb.textContent = gia ? 'Abstract consegnato ✓' : consOf(S.schedaCorso, 'abstract') ? 'Consegno di nuovo' : 'Consegno l\'abstract'; }
+  const tb = $('#timbra'); if (tb) { const gia = consDone(S.schedaCorso, 'abstract'); tb.disabled = !canWrite(S.schedaCorso) || !cr.every((x) => x[1] >= 1) || gia; tb.textContent = gia ? 'Abstract consegnato ✓' : consOf(S.schedaCorso, 'abstract') ? 'Consegno di nuovo' : 'Consegno l\'abstract'; }
   document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('#etichette .pillbtn').forEach((b) => { const on = (d.etichette || []).includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
