@@ -175,8 +175,8 @@ export function createCorso({ sb, esc, toast }) {
     const col = STATI.find((s) => s[0] === c.stato)?.[1] || '#4a5599';
     const f = (k, label, ph, type = 'text') => `<div class="fld grow"><label>${label}</label><input type="${type}" data-t="capi_corso" data-id="${c.id}" data-k="${k}" value="${esc(c[k])}" placeholder="${ph || ''}"></div>`;
     const sel = (k, label, arr) => `<div class="fld"><label>${label}</label><select data-t="capi_corso" data-id="${c.id}" data-k="${k}">${arr.map((v) => `<option ${v === c[k] ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
-    return `<div class="panel capo" data-capo="${c.id}" style="border-left:6px solid ${col}"><div class="row" style="gap:12px;align-items:flex-end">${f('nome', 'Nome e cognome', 'Chi è')}${f('contatto', 'Telefono o email', '', 'text')}
-    ${sel('profilo', 'Profilo', ['Tecnico', 'Educativo', 'Misto'])}${sel('chi_contatta', 'Lo contatta', ['Il Maestro', 'Luca', 'Patrizia'])}${sel('stato', 'Stato', STATI.map((s) => s[0]))}<button class="x" data-cz="delcapo" data-id="${c.id}" aria-label="Elimina">✕</button></div>${f('note', 'Note', 'Cosa si sono detti, cosa manca')}</div>`;
+    return `<div class="panel capo" data-capo="${c.id}" style="border-left:6px solid ${col}"><div class="row" style="gap:12px;align-items:flex-end">${f('nome', 'Nome e cognome', 'Chi è')}${f('sezione', 'Sezione', 'Es. Pesaro')}${f('telefono', 'Telefono', '', 'tel')}${f('email', 'Email', '', 'email')}
+    ${sel('profilo', 'Profilo', ['Tecnico', 'Educativo', 'Misto'])}${sel('stato', 'Stato', STATI.map((s) => s[0]))}<button class="x" data-cz="delcapo" data-id="${c.id}" aria-label="Elimina">✕</button></div>${f('note', 'Note', 'Cosa si sono detti, cosa manca')}</div>`;
   }
   function refreshCapi() {
     const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length; const e = document.getElementById('capiok'); if (e) e.textContent = ok;
