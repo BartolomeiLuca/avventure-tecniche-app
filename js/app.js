@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131522';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131522';
-import { createCorso } from './corso.js?v=202612131522';
-import { createDoc } from './doc.js?v=202612131522';
-import { createPO } from './po.js?v=202612131522';
-import { createBudget } from './budget.js?v=202612131522';
-import { createEquipaggio } from './equipaggio.js?v=202612131522';
-import { createNumeri } from './numeri.js?v=202612131522';
-import { createSpunti } from './spunti.js?v=202612131522';
-import { createDomande } from './domande.js?v=202612131522';
+import { createClient } from './supabase.js?v=202612131613';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131613';
+import { createCorso } from './corso.js?v=202612131613';
+import { createDoc } from './doc.js?v=202612131613';
+import { createPO } from './po.js?v=202612131613';
+import { createBudget } from './budget.js?v=202612131613';
+import { createEquipaggio } from './equipaggio.js?v=202612131613';
+import { createNumeri } from './numeri.js?v=202612131613';
+import { createSpunti } from './spunti.js?v=202612131613';
+import { createDomande } from './domande.js?v=202612131613';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -159,7 +159,7 @@ const DESC = {
   capi: 'La squadra dei Capi Corso: chi hai in mente, a che punto sei, con che competenze.',
   budget: 'Quanto puoi spendere per il tuo corso. La spesa prevista si calcola da sola dai materiali che inserisci in «Il corso».',
   calendario: 'Le scadenze e le tappe del cammino fino al campo.',
-  riunioni: 'Gli incontri online: cosa si fa in ciascuno e quando.',
+  riunioni: 'Gli incontri online: cosa si fa in ciascuno.',
   rubrica: 'Telefoni ed email di tutti, a portata di mano.',
   domande: 'Quello che non puoi decidere da solo: scrivilo qui, avvisiamo il Responsabile di Contesto. Dopo 5 giorni lavorativi sale ai Responsabili AT.',
   cruscotto: "Come va l'arcipelago: schede, corsi presi, dove serve una mano.",
@@ -172,7 +172,7 @@ function header(route) {
     ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Gli approdi', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il portolano', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
     ['cantiere', maestro ? 'Il tuo diario di bordo' : 'Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Attività, time table, materiali'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spesa prevista'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
-    ['tappe', 'Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
+    ['tappe', 'Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa in ciascuna']]],
     ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() || ruolo() === 'settore' ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
   const links = groups;
@@ -302,10 +302,6 @@ function viewIsola(part) {
       <h1 class="display h1">I tuoi<br><span class="amber">approdi</span></h1><span class="note" style="font-size:16px;max-width:560px">Sono 6 timbri. Ognuno è un pezzo dell'abstract del tuo corso: quando lo completi si accende.</span></div><div class="row" style="gap:14px">${hero2}</div></section>${stampsHtml}${quests}`
       : '<section class="panel"><p class="note" style="margin:0">Ogni Maestro ha i suoi approdi, uno per corso. Tu i corsi li guardi dalla mappa.</p></section>';
   }
-  const ri = S.ri.find((r) => r.entro && daysTo(r.entro) >= 0);
-  const riunione = ri ? `<section style="display:flex;flex-wrap:wrap;border-radius:30px;overflow:hidden;border:1px solid var(--line)"><div style="flex:1 1 200px;max-width:100%;background:var(--mint);color:#0b1026;padding:26px;display:flex;flex-direction:column;justify-content:space-between;gap:20px"><span class="kicker" style="color:#0b1026">Prossima riunione</span><div><div class="display" style="font-size:54px">${dt(ri.entro).getDate()}</div><div class="display" style="font-size:18px;font-weight:700">${dt(ri.entro).toLocaleDateString('it-IT', { month: 'long' }).toUpperCase()}</div></div><span style="font-size:13px;font-weight:700">entro questa data</span></div>
-    <div style="flex:5 1 520px;min-width:0;background:var(--panel);padding:26px 28px;display:flex;flex-direction:column;gap:16px"><h2 class="h2">${esc(ri.titolo)}</h2><span class="note" style="font-size:14px">${esc(ri.obiettivo || '')}</span>
-    <div class="attivita">${ri.riunione_attivita.filter((a) => a.tipo && a.tipo !== 'odg').map((a) => `<div><small>${a.tipo.toUpperCase()} · ${a.durata_min || 10}'</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:12px">${esc(a.testo)}</span></div>`).join('')}</div></div></section>` : '';
   return `<section class="hero"><div style="display:flex;flex-direction:column;gap:12px;max-width:660px"><span class="kicker">${mine ? `${p.ambito || c0?.ambito} · ${mine} ${esc(c0?.nome || '')}` : 'Il mare visto dalla torre'}</span>
     <h1 class="display h1">L'isola delle<br><span class="amber">tecniche</span></h1><span class="note" style="font-size:16px;max-width:520px">Ventiquattro approdi, un solo mare.</span></div>
     <div class="row" style="gap:14px">${mine ? '' : hero2}</div></section>
@@ -396,7 +392,7 @@ const GUIDE = {
 const gb = (r) => (GUIDE[r] ? DOC.block(...GUIDE[r]) : '');
 
 function viewRiunioni() {
-  return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le quattro <span class="amber">riunioni</span></h1></div><div class="list" style="gap:18px">${S.ri.map((r) => `<section class="panel" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2 class="h2">${esc(r.titolo)}</h2><span class="pill" style="background:var(--amber);color:#0b1026">entro il ${r.entro ? fmt(r.entro, { day: 'numeric', month: 'long' }) : '—'}</span></div>
+  return `<div><div class="kicker">Il percorso</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Le cinque <span class="amber">riunioni</span></h1></div><div class="list" style="gap:18px">${S.ri.map((r) => `<section class="panel" style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2 class="h2">${esc(r.titolo)}</h2><span class="pill" style="background:var(--amber);color:#0b1026">${esc(r.verso || '')}</span></div>
   <p class="note" style="font-size:14px;margin:0"><b>Obiettivo.</b> ${esc(r.obiettivo)}</p><p class="note" style="margin:0"><b>Cosa deve uscirne.</b> ${esc(r.attesi)}</p>${r.se_non_succede ? `<p class="note" style="margin:0"><b>Se non succede.</b> ${esc(r.se_non_succede)}</p>` : ''}
   <div class="attivita">${r.riunione_attivita.map((a) => `<div><small>${(a.tipo || '').toUpperCase()}${a.durata_min ? ' · ' + a.durata_min + "'" : ''}</small><b>${esc(a.titolo)}</b><span class="note" style="font-size:12px">${esc(a.testo)}</span></div>`).join('')}</div></section>`).join('')}</div>`;
 }
@@ -421,13 +417,13 @@ async function viewCruscotto() {
   const trovati = capi.filter((c) => c.stato === 'Ci sta').length;
   const kp = [['MAESTRI ENTRATI', maestri, arc.length, 'var(--mint)'], ['ABSTRACT CONSEGNATI', fatte, arc.length, 'var(--amber)'], ['CAPI CORSO TROVATI', trovati, capiTot, 'var(--sky)'], ['TIMBRI ASSEGNATI', tim, arc.length * 8, 'var(--coral)']];
   const st = [['Ci sta', '#3de0b5'], ['Contattato', '#ffc233'], ['Da contattare', '#4a5599'], ['Non può', '#ff5d4a']].map(([n, c]) => [n, c, capi.filter((x) => x.stato === n).length]);
-  const prox = S.ms.find((m) => /abstract/i.test(m.titolo) && daysTo(m.data) >= 0);
+  const prox = S.ms.find((m) => /consegna dell.abstract/i.test(m.titolo) && daysTo(m.data) >= 0);
   const senza = arc.filter((c) => !c.preso).length; const fermi = arc.filter((c) => c.preso && c.timbri === 0).length;
   const pend = profili.filter((p) => !p.approvato).length;
   const spinte = [senza ? [`${senza} CORSI`, 'Nessun Maestro ha ancora scelto il corso.'] : null, fermi ? [`${fermi} FERMI`, 'Il Maestro è entrato ma gli approdi non hanno timbri.'] : null, prox ? [fmt(prox.data).toUpperCase(), `La consegna dell'abstract è fra ${daysTo(prox.data)} giorni: oggi ${fatte} abstract su ${arc.length}.`] : null, pend && isAdmin() ? [`${pend} PERSONE`, 'Aspettano che tu assegni il ruolo (vai su Persone).'] : null].filter(Boolean);
   return `<div><div class="kicker">Torre di controllo</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Dove siamo, <span class="amber">a colpo d'occhio</span></h1></div>
   <section class="kpis">${kp.map(([n, v, t, c]) => `<div class="panel kpi"><small>${n}</small><b style="color:${c}">${v}<span style="font-size:20px;color:#7f88bf"> /${t}</span></b><div class="bar" style="height:8px"><i style="width:${v / t * 100}%;background:${c}"></i></div></div>`).join('')}</section>
-  <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza, ${capiTot} in tutto · si chiude il 30 aprile</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / (capiTot || 1) * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
+  <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ricerca dei Capi Corso</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza, ${capiTot} in tutto · si chiude il 31 marzo</span></div><div class="seg" style="margin:14px 0">${st.map(([n, c, v]) => `<div style="width:${v / (capiTot || 1) * 100}%;background:${c}"></div>`).join('')}</div><div class="row" style="gap:8px 28px;font-size:13px;font-weight:700">${st.map(([n, c, v]) => `<span><i style="display:inline-block;width:14px;height:14px;border-radius:5px;background:${c};margin-right:8px;vertical-align:-2px"></i>${n} · ${v}</span>`).join('')}</div></section>
   <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px"><h2 class="h2">Approdi, corso per corso</h2><span class="muted" style="font-size:12px;font-weight:700">Un quadratino per timbro</span></div>
   <div class="grid3">${ISLE.filter((i) => !sup || i.k === S.profilo.ambito).map((i) => `<div><div class="display" style="font-size:14px;letter-spacing:.1em;color:${i.col};border-bottom:2px solid ${i.col};padding-bottom:8px">${i.nome}</div>${S.arc.filter((c) => c.ambito === i.k).map((c) => `<div class="prow"><span class="c">${c.codice}</span><span class="n">${esc(c.nome)}${c.preso ? '' : ' <span class="muted">· senza Maestro</span>'}</span><span class="sq">${Array.from({ length: 8 }, (_, j) => `<i style="${j < c.timbri ? `background:${i.col}` : 'border:1px dashed #4a5599'}"></i>`).join('')}</span></div>`).join('')}</div>`).join('')}</div></section>
   ${spinte.length ? `<section class="panel" style="background:var(--coral);color:#0b1026;border:0"><div class="kicker" style="color:#0b1026">Da guardare oggi</div><h2 class="display" style="font-size:22px;margin:8px 0 12px">Dove serve una spinta</h2><div class="list">${spinte.map(([t, x]) => `<div class="item" style="background:rgba(11,16,38,.12);justify-content:flex-start;gap:14px"><span class="pill" style="background:#0b1026;color:var(--amber)">${t}</span><b style="font-size:14px">${esc(x)}</b></div>`).join('')}</div></section>` : ''}
