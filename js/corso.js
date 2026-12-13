@@ -3,20 +3,11 @@ const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pa
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
 const PR0 = 720; const PR1 = 810; /* pausa pranzo: 12:00–13:30, non negoziabile */
 const FINE_STD = 990; /* termine 16:30, non negoziabile (Avamposto ed Erranti) */
-const TIPI = [['Gioco', ['Grande Gioco', 'Gioco a basi', 'Gioco serale', 'Tappabuchi']],
-  ['Tecnica', ['Tecnica (pionieristica, topografia, cucina, primo soccorso…)', 'Trapasso delle nozioni', 'Specialità / Specialista']],
-  ['Pattuglia e Reparto', ['Riunione di Pattuglia', 'Consiglio di Pattuglia', 'Consiglio di Reparto (CdR)', 'Alta Pattuglia', 'Gara tra Pattuglie', 'Posti d’azione / Incarichi']],
-  ['Legge e Promessa', ['Consiglio della Legge', 'Percorso Promessa', 'Cerimonia']],
-  ['Progressione', ['Progressione Verticale (PV)', 'Progressione Orizzontale (PO)', 'Impresa', 'Missione']],
-  ['Aria aperta', ['Uscita di Reparto', 'Uscita di Pattuglia', 'Campo estivo']],
-  ['Servizio', ['Servizio']],
-  ['Spirito e riflessione', ['Veglia', 'Momento spirituale', 'Sedimentazione', 'Verifica']]];
-const TIPI_FLAT = TIPI.flatMap((g) => g[1]);
 const SITUAZIONI = ['Pioggia o maltempo', 'Caldo eccessivo', 'Ritardo sul programma', 'Materiali mancanti', 'Infortunio', 'Gruppo poco coinvolto', 'Pochi Capi presenti'];
 const STATI = [['Da contattare', '#4a5599'], ['Contattato', '#ffc233'], ['Ci sta', '#3de0b5'], ['Non può', '#ff5d4a']];
 
 export function createCorso({ sb, esc, toast }) {
-  const Z = { code: null, info: null, mom: [], mat: [], capi: [], q: null, open: new Set(), altro: new Set(), timers: {}, pend: {} };
+  const Z = { code: null, info: null, mom: [], mat: [], capi: [], q: null, open: new Set(), timers: {}, pend: {} };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
   const dstart = () => { try { return localStorage.getItem('at_dstart') || '09:00'; } catch { return '09:00'; } };
   const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -83,7 +74,7 @@ export function createCorso({ sb, esc, toast }) {
     if (i.error) throw i.error; if (m.error) throw m.error; if (a.error) throw a.error; if (q.error) throw q.error;
     let quadro = q.data;
     if (!quadro) { const ins = await sb.from('corso_quadro').insert({ corso: code }).select().single(); quadro = ins.data || null; }
-    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b_situazioni: [] };
+    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b: [] };
   }
 
   /* ---------- il corso ---------- */
@@ -96,7 +87,6 @@ export function createCorso({ sb, esc, toast }) {
     <select ${d} data-k="natura" aria-label="Natura">${opt(NATURA, natura(m))}</select>
     <input ${d} data-k="link" type="url" value="${esc(m.link || '')}" placeholder="Link per l'acquisto (es. Amazon)" aria-label="Link per l'acquisto" style="flex:2 1 240px">
     <input ${d} data-k="costo_unitario" inputmode="decimal" value="${m.costo_unitario != null ? String(m.costo_unitario).replace('.', ',') : ''}" placeholder="€ a pezzo" aria-label="Costo di un pezzo in euro" style="max-width:104px;flex:0 1 104px">
-    <label class="chk"><input type="checkbox" ${d} data-k="pronto" ${m.pronto ? 'checked' : ''}> pronto</label>
     <span class="tot" data-mc="${m.id}"></span><button class="x" data-cz="delmat" data-id="${m.id}" aria-label="Elimina materiale">✕</button></div>`;
   }
   function quadroHtml() {
@@ -105,19 +95,18 @@ export function createCorso({ sb, esc, toast }) {
     const d = `data-t="corso_quadro" data-id="${q.id}"`;
     const fld = (k, label, ph) => `<div class="fld"><label>${label}</label><textarea rows="3" ${d} data-k="${k}" placeholder="${ph}">${esc(q[k])}</textarea></div>`;
     const inp = (k, label) => `<div class="fld"><label>${label}</label><input type="text" ${d} data-k="${k}" value="${esc(q[k])}"></div>`;
-    const sel = q.piano_b_situazioni || [];
+    const pb = Array.isArray(q.piano_b) ? q.piano_b : [];
+    const PH = { 'Pioggia o maltempo': 'Cosa cambia: dove ci si sposta, quale attività prende il posto. Deve essere praticabile nello stesso slot orario.', 'Caldo eccessivo': 'Cosa fai: ombra, pause, acqua, quali attività si spostano.', 'Ritardo sul programma': 'Cosa tagli o accorci, e chi decide.', 'Materiali mancanti': 'Con cosa li sostituisci.', 'Infortunio': 'Chi interviene, chi prosegue con il gruppo.', 'Gruppo poco coinvolto': 'Come cambi ritmo o proposta.', 'Pochi Capi presenti': 'Cosa si semplifica, chi regge cosa.' };
+    const rowP = (sit) => `<div class="fld pbrow"><label>Se: ${esc(sit.toLowerCase())}</label><textarea rows="2" data-pb="p" data-s="${esc(sit)}" placeholder="${esc(PH[sit] || 'Cosa fai')}">${esc(pb.find((r) => !r.c && r.s === sit)?.a || '')}</textarea></div>`;
+    const cust = pb.filter((r) => r.c);
+    const rowC = (r, j) => `<div class="fld pbrow"><div class="row" style="gap:8px;align-items:center"><input type="text" data-pb="cn" data-j="${j}" value="${esc(r.s)}" placeholder="Altra situazione (es. rientro anticipato)" aria-label="Altra situazione" style="flex:1 1 220px"><button class="x" data-cz="delpb" data-j="${j}" aria-label="Elimina questa situazione">✕</button></div><textarea rows="2" data-pb="ca" data-j="${j}" placeholder="Cosa fai" style="margin-top:6px">${esc(r.a)}</textarea></div>`;
     return `<div class="form">
-      <div class="fld"><label>Piano B <small>· cosa fai se…</small></label><div class="row" style="gap:8px">${SITUAZIONI.map((s) => `<button type="button" class="pillbtn small ${sel.includes(s) ? 'on' : ''}" data-cz="sit" data-v="${esc(s)}" aria-pressed="${sel.includes(s)}">${s}</button>`).join('')}</div></div>
-      ${fld('piano_b_note', 'Come si risolve', 'Alternativa concreta per le situazioni segnate sopra. Per il meteo: praticabile nello stesso slot orario.')}
+      <div class="fld"><label>Piano B <small>· per ogni situazione, cosa fai. Compila quelle che contano per il tuo corso.</small></label></div>
+      ${SITUAZIONI.map(rowP).join('')}${cust.map(rowC).join('')}
+      <div><button class="btn alt sm" data-cz="addpb">+ altra situazione</button></div>
       ${inp('piano_b_referente', 'Chi decide il piano B')}
       <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza · rischi e come si gestiscono', '')}${fld('benessere_note', 'Benessere · acqua, ombra, pause, bisogni particolari', '')}</div>
       <div class="row" style="gap:12px">${inp('sicurezza_referente', 'Referente sicurezza')}${inp('benessere_referente', 'Referente benessere')}</div></div>`;
-  }
-  function tipoHtml(m) {
-    const cur = m.tipo_attivita || ''; const known = TIPI_FLAT.includes(cur); const alt = Z.altro.has(m.id) || (cur && !known);
-    const selv = known ? cur : alt ? '__altro' : '';
-    return `<div class="fld"><label>Tipo di attività</label><select data-tipo="${m.id}" aria-label="Tipo di attività"><option value="">— scegli —</option>${TIPI.map(([g, it]) => `<optgroup label="${g}">${it.map((v) => `<option value="${esc(v)}" ${v === selv ? 'selected' : ''}>${v}</option>`).join('')}</optgroup>`).join('')}<option value="__altro" ${selv === '__altro' ? 'selected' : ''}>Altro…</option></select>
-      <input type="text" data-t="momenti" data-id="${m.id}" data-k="tipo_attivita" data-alt="${m.id}" value="${esc(known ? '' : cur)}" placeholder="Di che tipo di attività si tratta?" style="margin-top:6px;${alt ? '' : 'display:none'}"></div>`;
   }
   function scalettaHtml(m) {
     const sc = m.scaletta || [];
@@ -136,17 +125,16 @@ export function createCorso({ sb, esc, toast }) {
       ${can ? `<span class="mv"><button data-cz="up" data-id="${m.id}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${i === Z.mom.length - 1 ? 'disabled' : ''} aria-label="Sposta giù">↓</button></span>` : ''}</summary>
       <fieldset class="mbody form" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>
       <div class="row" style="gap:12px">${inp('titolo', 'Titolo del momento')}${inp('durata_min', 'Durata (minuti)' + (somma ? ' <small>· somma della scaletta</small>' : ''), 'number', `min="5" step="5" style="max-width:120px" ${somma ? 'readonly' : ''}`)}${inp('ora_fissa', 'Ora fissa <small>· solo se non può slittare</small>', 'time')}${inp('affidato_a', 'Chi lo conduce')}</div>
-      ${tipoHtml(m)}
       ${fld('cosa_si_fa', 'Cosa si fa <small>· in generale</small>', 'In due frasi: cosa fanno i ragazzi in questo momento. Il dettaglio sta nella scaletta qui sotto.', 3)}
       ${scalettaHtml(m)}
       ${can ? `<div><button class="btn alt sm" data-cz="delmom" data-id="${m.id}" style="color:var(--coral)">Elimina questo momento</button></div>` : ''}</fieldset></details>`;
   }
   function totaliHtml() {
     const g = {};
-    Z.mat.forEach((m) => { const k = (m.nome || '').trim().toLowerCase() + '|' + natura(m); g[k] = g[k] || { nome: m.nome, nat: natura(m), per: 0, tot: 0, cost: 0, conCosto: false, pronti: 0, n: 0 }; g[k].per += perIst(m); g[k].tot += totale(m); if (m.costo_unitario != null && m.costo_unitario !== '') { g[k].cost += totale(m) * num(m.costo_unitario); g[k].conCosto = true; } g[k].n++; if (m.pronto) g[k].pronti++; });
+    Z.mat.forEach((m) => { const k = (m.nome || '').trim().toLowerCase() + '|' + natura(m); g[k] = g[k] || { nome: m.nome, nat: natura(m), per: 0, tot: 0, cost: 0, conCosto: false, n: 0 }; g[k].per += perIst(m); g[k].tot += totale(m); if (m.costo_unitario != null && m.costo_unitario !== '') { g[k].cost += totale(m) * num(m.costo_unitario); g[k].conCosto = true; } g[k].n++; });
     const rows = Object.values(g).filter((r) => r.nome).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
     if (!rows.length) return '<span class="note">Quando aggiungi i materiali, qui compaiono i totali per tutto il campo.</span>';
-    return `<div class="trow head"><span>Materiale</span><span>Per istanza</span><span>Totale corso</span><span>Costo</span><span>Pronti</span></div>${rows.map((r) => `<div class="trow"><span>${esc(r.nome)}${r.nat ? ` <small class="muted">· ${NATURA.find((n) => n[0] === r.nat)[1]}</small>` : ''}</span><span>${f1(r.per)}</span><b>${f1(r.tot)}</b><span>${r.conCosto ? '€ ' + f1(r.cost) : '—'}</span><span>${r.pronti}/${r.n}</span></div>`).join('')}<div class="trow"><span><b>Costo stimato</b> <small class="muted">· solo dove hai indicato il costo</small></span><span></span><span></span><b>€ ${f1(rows.reduce((x, r) => x + r.cost, 0))}</b><span></span></div>`;
+    return `<div class="trow head"><span>Materiale</span><span>Per istanza</span><span>Totale corso</span><span>Costo</span></div>${rows.map((r) => `<div class="trow"><span>${esc(r.nome)}${r.nat ? ` <small class="muted">· ${NATURA.find((n) => n[0] === r.nat)[1]}</small>` : ''}</span><span>${f1(r.per)}</span><b>${f1(r.tot)}</b><span>${r.conCosto ? '€ ' + f1(r.cost) : '—'}</span></div>`).join('')}<div class="trow"><span><b>Costo stimato</b> <small class="muted">· solo dove hai indicato il costo</small></span><span></span><span></span><b>€ ${f1(rows.reduce((x, r) => x + r.cost, 0))}</b></div>`;
   }
   function refreshDerived() {
     const tl = timeline();
@@ -200,7 +188,7 @@ export function createCorso({ sb, esc, toast }) {
     if (a.error) throw a.error; Z.capi = a.data || []; Z.capiTot = b.data?.capi_corso || 6;
     const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length;
     return `${selector(scope)}<div><div class="kicker">La squadra</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Capi Corso di <span class="amber">${esc(b.data?.nome || code)}</span></h1></div>
-    <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ci stanno <span id="capiok">${ok}</span> su ${Z.capiTot}</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza · un profilo tecnico e uno educativo · si chiude il 30 aprile</span></div>
+    <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ne hai trovati <span id="capiok">${ok}</span> su ${Z.capiTot}</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza · un profilo tecnico e uno educativo · si chiude il 30 aprile</span></div>
     <div class="seg" id="capiseg" style="margin-top:14px"></div>${admin ? `<div class="fld" style="max-width:260px;margin-top:14px"><label for="istsel">Istanze del corso <small>· solo Responsabili AT</small></label><select id="istsel">${[3, 4].map((n) => `<option value="${n}" ${n === b.data?.istanze ? 'selected' : ''}>${n} istanze · ${n * 2} Capi Corso</option>`).join('')}</select></div>` : ''}</section>
     <div class="list" id="capilist" style="gap:12px">${Z.capi.map(capoHtml).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun nome ancora. Aggiungi chi hai in mente anche solo come ipotesi: lo stato dice a che punto sei.</span></div>'}</div>
     <div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addcapo">+ Aggiungi un Capo Corso</button><span class="save czsave"></span></div>`;
@@ -230,10 +218,10 @@ export function createCorso({ sb, esc, toast }) {
     document.addEventListener('input', (e) => {
       const t = e.target;
       if (t.id === 'dstart') { try { localStorage.setItem('at_dstart', t.value); } catch { /* ok */ } refreshDerived(); return; }
-      if (t.dataset?.tipo) { const m = Z.mom.find((x) => x.id === t.dataset.tipo); const v = t.value; const al = document.querySelector(`[data-alt="${m.id}"]`);
-        if (v === '__altro') { Z.altro.add(m.id); if (TIPI_FLAT.includes(m.tipo_attivita)) { m.tipo_attivita = ''; patch('momenti', m.id, { tipo_attivita: null }); if (al) al.value = ''; } if (al) { al.style.display = ''; al.focus(); } }
-        else { Z.altro.delete(m.id); m.tipo_attivita = v || null; patch('momenti', m.id, { tipo_attivita: v || null }); if (al) { al.style.display = 'none'; al.value = ''; } }
-        return; }
+      if (t.dataset?.pb) { const pb = Z.q.piano_b = Array.isArray(Z.q.piano_b) ? Z.q.piano_b : []; const kind = t.dataset.pb;
+        if (kind === 'p') { let r = pb.find((x) => !x.c && x.s === t.dataset.s); if (!r) { r = { s: t.dataset.s, a: '' }; pb.push(r); } r.a = t.value; }
+        else { const r = pb.filter((x) => x.c)[+t.dataset.j]; if (r) r[kind === 'cn' ? 's' : 'a'] = t.value; }
+        patch('corso_quadro', Z.q.id, { piano_b: pb.filter((x) => x.c || (x.a || '').trim()) }); return; }
       if (t.dataset?.sc) { const m = Z.mom.find((x) => x.id === t.dataset.sc); const f = t.dataset.f; const r = m.scaletta[+t.dataset.j];
         r[f] = f === 'dur' ? Math.max(0, parseInt(t.value, 10) || 0) : t.value; syncDur(m); patch('momenti', m.id, { scaletta: m.scaletta }); refreshDerived(); return; }
       const tb = t.dataset?.t; if (!tb) return;
@@ -270,7 +258,8 @@ export function createCorso({ sb, esc, toast }) {
           m.scaletta = A; const body = { scaletta: A }; const t = sumSc(m); if (t > 0) { m.durata_min = t; body.durata_min = t; }
           const { error } = await sb.from('momenti').update(body).eq('id', id); if (error) throw error; Z.open.add(id); await rerender();
         }
-        if (a === 'sit') { const v = b.dataset.v; const s = Z.q.piano_b_situazioni || []; Z.q.piano_b_situazioni = s.includes(v) ? s.filter((x) => x !== v) : [...s, v]; b.classList.toggle('on'); b.setAttribute('aria-pressed', Z.q.piano_b_situazioni.includes(v)); patch('corso_quadro', Z.q.id, { piano_b_situazioni: Z.q.piano_b_situazioni }); }
+        if (a === 'addpb') { const pb = Z.q.piano_b = Array.isArray(Z.q.piano_b) ? Z.q.piano_b : []; pb.push({ s: '', a: '', c: true }); const { error } = await sb.from('corso_quadro').update({ piano_b: pb }).eq('id', Z.q.id); if (error) throw error; await rerender(); }
+        if (a === 'delpb') { const pb = Array.isArray(Z.q.piano_b) ? Z.q.piano_b : []; const cu = pb.filter((x) => x.c); const r = cu[+b.dataset.j]; Z.q.piano_b = pb.filter((x) => x !== r); const { error } = await sb.from('corso_quadro').update({ piano_b: Z.q.piano_b }).eq('id', Z.q.id); if (error) throw error; await rerender(); }
         if (a === 'addcapo') { const { error } = await sb.from('capi_corso').insert({ corso: Z.code }); if (error) throw error; await rerender(); }
         if (a === 'delcapo') { if (!confirm('Togliere questa persona dall\'elenco?')) return; const { error } = await sb.from('capi_corso').delete().eq('id', id); if (error) throw error; await rerender(); }
       } catch (err) { toast('Errore: ' + (err.message || err)); }

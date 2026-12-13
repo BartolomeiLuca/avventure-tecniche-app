@@ -174,15 +174,17 @@ h1,h2,h3{margin:0}
 .mrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:14px;background:rgba(255,255,255,.03)}
 .mrow input:not([type=checkbox]){flex:1 1 160px;min-width:0}
 .mrow select{flex:0 1 150px}
-.mrow .tot{font-size:12px;font-weight:700;color:var(--mint);flex:1 1 150px}
+.mrow .tot{font-size:12px;font-weight:700;color:var(--mint);flex:1 0 100%;order:9}
+.mrow .x{margin-left:auto}
+.pbrow textarea{width:100%}
 .chk{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:700;color:var(--soft);white-space:nowrap}
 .totals{display:flex;flex-direction:column;gap:2px}
-.trow{display:grid;grid-template-columns:3fr 1fr 1fr 1fr 70px;gap:10px;padding:10px 12px;border-radius:12px;font-size:14px;align-items:center}
+.trow{display:grid;grid-template-columns:3fr 1fr 1fr 1fr;gap:10px;padding:10px 12px;border-radius:12px;font-size:14px;align-items:center}
 .trow:nth-child(even){background:rgba(255,255,255,.03)}
 .trow.head{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .trow b{color:var(--amber)}
 .capo{padding:18px 20px}
-@media(max-width:700px){.trow{grid-template-columns:2fr 1fr 1fr 1fr 54px;font-size:13px}.mom summary{padding:14px}.mbody{padding:6px 14px 18px}}
+@media(max-width:700px){.trow{grid-template-columns:2fr 1fr 1fr 1fr;font-size:13px}.mom summary{padding:14px}.mbody{padding:6px 14px 18px}}
 
 /* --- Documenti --- */
 .docbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px}

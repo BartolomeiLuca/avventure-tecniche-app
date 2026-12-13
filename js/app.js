@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131320';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131320';
-import { createCorso } from './corso.js?v=202612131320';
-import { createDoc } from './doc.js?v=202612131320';
-import { createPO } from './po.js?v=202612131320';
-import { createBudget } from './budget.js?v=202612131320';
-import { createEquipaggio } from './equipaggio.js?v=202612131320';
-import { createNumeri } from './numeri.js?v=202612131320';
-import { createSpunti } from './spunti.js?v=202612131320';
-import { createDomande } from './domande.js?v=202612131320';
+import { createClient } from './supabase.js?v=202612131522';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131522';
+import { createCorso } from './corso.js?v=202612131522';
+import { createDoc } from './doc.js?v=202612131522';
+import { createPO } from './po.js?v=202612131522';
+import { createBudget } from './budget.js?v=202612131522';
+import { createEquipaggio } from './equipaggio.js?v=202612131522';
+import { createNumeri } from './numeri.js?v=202612131522';
+import { createSpunti } from './spunti.js?v=202612131522';
+import { createDomande } from './domande.js?v=202612131522';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -52,17 +52,17 @@ const fmt = (s, o = { day: 'numeric', month: 'short' }) => dt(s).toLocaleDateStr
 const fmtRange = (a, b) => (b && b !== a ? `${fmt(a, { day: 'numeric' })}–${fmt(b)}` : fmt(a));
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 CZ = createCorso({ sb, esc, toast });
-CZ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+CZ.bind(async () => { const y = window.scrollY; await render(true); window.scrollTo(0, y); });
 BD = createBudget({ sb, esc, toast });
-BD.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+BD.bind(async () => { const y = window.scrollY; await render(true); window.scrollTo(0, y); });
 EQ = createEquipaggio({ sb, esc, toast, me: () => S.profilo, arc: () => S.arc, amb: (n) => AMB[n] || { col: 'var(--muted)' } });
-EQ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+EQ.bind(async () => { const y = window.scrollY; await render(true); window.scrollTo(0, y); });
 NUM = createNumeri({ sb, esc, amb: (n) => AMB[n] || { col: 'var(--muted)' } });
 DOC = createDoc({ sb, esc }); DOC.bind();
 SP = createSpunti({ sb, esc }); SP.bind();
 PO = createPO({ sb, esc, me: () => S.profilo }); PO.bind();
 DQ = createDomande({ sb, esc, toast, me: () => S.profilo, arc: () => S.arc });
-DQ.bind(async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); });
+DQ.bind(async () => { const y = window.scrollY; await render(true); window.scrollTo(0, y); });
 const ruolo = () => S.profilo?.ruolo;
 const isAdmin = () => ruolo() === 'admin';
 const isGdl = () => ['admin', 'ambito', 'settore'].includes(ruolo());
@@ -119,10 +119,10 @@ const timbriOf = (d) => Object.values(d?.timbri || {}).filter((v) => v === true)
 async function derivaTimbri() {
   const code = myCourse(); if (!code) return;
   if (S.schedaCorso !== code) await loadScheda(code);
-  const [a, m, mt, z, q] = await Promise.all([sb.from('capi_corso').select('stato').eq('corso', code), sb.from('momenti').select('id').eq('corso', code), sb.from('materiali').select('id').eq('corso', code), sb.from('corsi').select('capi_corso').eq('codice', code).single(), sb.from('corso_quadro').select('piano_b_situazioni').eq('corso', code).maybeSingle()]);
+  const [a, m, mt, z, q] = await Promise.all([sb.from('capi_corso').select('stato').eq('corso', code), sb.from('momenti').select('id').eq('corso', code), sb.from('materiali').select('id').eq('corso', code), sb.from('corsi').select('capi_corso').eq('codice', code).single(), sb.from('corso_quadro').select('piano_b').eq('corso', code).maybeSingle()]);
   if (a.error || m.error || mt.error || z.error || q.error) return;
   const tot = z.data?.capi_corso || 6; const mom = m.data || [];
-  const nuovo = { squadra: (a.data || []).filter((x) => x.stato === 'Ci sta').length >= tot, giornata: mom.length > 0, materiali: (mt.data || []).length > 0, pianob: (q.data?.piano_b_situazioni || []).length > 0 };
+  const nuovo = { squadra: (a.data || []).filter((x) => x.stato === 'Ci sta').length >= tot, giornata: mom.length > 0, materiali: (mt.data || []).length > 0, pianob: (q.data?.piano_b || []).some((r) => (r.a || '').trim().length > 0) };
   const cur = S.scheda.dati?.timbri || {};
   if (Object.entries(nuovo).some(([k, v]) => !!cur[k] !== v)) { await saveScheda({ timbri: { ...cur, ...nuovo } }, true); const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; }
 }
@@ -155,9 +155,9 @@ const DESC = {
   spunti: 'Idee e provocazioni per progettare il corso. Prendi quello che ti serve.',
   po: 'Le specialità della Progressione Personale e le prove che i corsi possono agganciare.',
   scheda: "L'abstract del tuo corso nell'app: quello che i ragazzi leggeranno quando sceglieranno. Scrivi a sinistra, la carta si costruisce a destra.",
-  corso: 'Il corso vero, momento per momento: la giornata, i materiali, le quantità. È qui che progetti.',
+  corso: 'Qui progetti il corso: i momenti della giornata, il time table, le attività passo per passo, i materiali e il Piano B.',
   capi: 'La squadra dei Capi Corso: chi hai in mente, a che punto sei, con che competenze.',
-  budget: 'Quanto puoi spendere per il tuo corso e come stai andando. Annota ogni acquisto, previsto o già pagato.',
+  budget: 'Quanto puoi spendere per il tuo corso. La spesa prevista si calcola da sola dai materiali che inserisci in «Il corso».',
   calendario: 'Le scadenze e le tappe del cammino fino al campo.',
   riunioni: 'Gli incontri online: cosa si fa in ciascuno e quando.',
   rubrica: 'Telefoni ed email di tutti, a portata di mano.',
@@ -171,7 +171,7 @@ function header(route) {
   const groups = [
     ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Gli approdi', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il portolano', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
-    ['cantiere', maestro ? 'Il tuo diario di bordo' : 'Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Istanze, staff e regole'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spese'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
+    ['cantiere', maestro ? 'Il tuo diario di bordo' : 'Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Attività, time table, materiali'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spesa prevista'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
     ['tappe', 'Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa e quando']]],
     ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() || ruolo() === 'settore' ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
@@ -454,18 +454,20 @@ function viewSoon(k) {
 }
 
 /* ---------- regia ---------- */
-async function render() {
+async function render(soft) {
   await CZ.flush();
   const app = $('#app');
-  if (!S.session) { app.innerHTML = viewAuth(); return; }
-  if (S.recovery) { app.innerHTML = viewRecovery(); return; }
+  if (!S.session) { S.lastRoute = null; app.innerHTML = viewAuth(); return; }
+  if (S.recovery) { S.lastRoute = null; app.innerHTML = viewRecovery(); return; }
   if (!S.profilo || !S.profilo.approvato || !S.profilo.nome) {
     if (S.profilo?.approvato) S.ob.mode = 'dati';
     if (S.ob.mode === 'scelta' && !S.ob.liberi.length) S.ob.liberi = (await sb.rpc('corsi_liberi')).data || [];
-    app.innerHTML = viewOnboarding(); return;
+    S.lastRoute = null; app.innerHTML = viewOnboarding(); return;
   }
   const route = (location.hash.replace(/^#\//, '') || 'isola').split('?')[0];
-  app.innerHTML = `<div class="wrap">${header(route)}<main id="main"><p class="note">Carico…</p></main></div>`;
+  /* soft: dopo un'azione dentro la pagina non si butta via tutto (niente lampo blu): si tiene la pagina e si cambia solo il contenuto quando è pronto */
+  const keep = soft !== false && S.lastRoute === route && $('#main') && app.querySelector('.wrap'); S.lastRoute = route;
+  if (!keep) app.innerHTML = `<div class="wrap">${header(route)}<main id="main"><p class="note">Carico…</p></main></div>`;
   const main = $('#main');
   try {
     if (route === 'isola' || route === 'passaporto') { if (!S.sel) S.sel = myCourse() || 'ER1'; await Promise.all([route === 'passaporto' && myCourse() ? derivaTimbri() : Promise.resolve(), route === 'isola' && myCourse() && S.schedaCorso !== myCourse() ? loadScheda(myCourse()) : Promise.resolve(), NUM.load()]); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola(route === 'passaporto' ? 'passaporto' : 'mappa')}</div>`; }
