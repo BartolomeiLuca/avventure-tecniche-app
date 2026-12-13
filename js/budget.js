@@ -8,7 +8,7 @@ export function createBudget({ sb, esc, toast }) {
   /* la spesa prevista non si scrive: si calcola dai materiali inseriti in «Il corso» (stessa formula) */
   const nn = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
   const costoMat = (m, z) => {
-    if (m.costo_unitario == null || m.costo_unitario === '' || !z) return null;
+    if (m.da_casa || m.costo_unitario == null || m.costo_unitario === '' || !z) return null;
     const mult = m.base === 'per_persona' ? Math.ceil(Number(z.ragazzi_per_istanza)) : m.base === 'per_pattuglia' ? Math.ceil(Number(z.pattuglie_per_istanza)) : 1;
     const pezzi = nn(m.quantita) * mult * Number(z.istanze) * (m.riutilizzabile ? 1 : Number(z.giorni));
     return { pezzi, euro: pezzi * nn(m.costo_unitario) };
@@ -23,7 +23,7 @@ export function createBudget({ sb, esc, toast }) {
 
   function speseHtml() {
     const t = B.bud?.tetto != null ? Number(B.bud.tetto) : null;
-    const righe = B.mat.filter((m) => (m.nome || '').trim()).map((m) => ({ m, c: costoMat(m, B.z) }));
+    const righe = B.mat.filter((m) => (m.nome || '').trim() && !m.da_casa).map((m) => ({ m, c: costoMat(m, B.z) }));
     const prev = righe.reduce((x, r) => x + (r.c ? r.c.euro : 0), 0);
     const senza = righe.filter((r) => !r.c).length;
     const left = t != null ? t - prev : null;

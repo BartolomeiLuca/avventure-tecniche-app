@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612131613';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131613';
-import { createCorso } from './corso.js?v=202612131613';
-import { createDoc } from './doc.js?v=202612131613';
-import { createPO } from './po.js?v=202612131613';
-import { createBudget } from './budget.js?v=202612131613';
-import { createEquipaggio } from './equipaggio.js?v=202612131613';
-import { createNumeri } from './numeri.js?v=202612131613';
-import { createSpunti } from './spunti.js?v=202612131613';
-import { createDomande } from './domande.js?v=202612131613';
+import { createClient } from './supabase.js?v=202612131622';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612131622';
+import { createCorso } from './corso.js?v=202612131622';
+import { createDoc } from './doc.js?v=202612131622';
+import { createPO } from './po.js?v=202612131622';
+import { createBudget } from './budget.js?v=202612131622';
+import { createEquipaggio } from './equipaggio.js?v=202612131622';
+import { createNumeri } from './numeri.js?v=202612131622';
+import { createSpunti } from './spunti.js?v=202612131622';
+import { createDomande } from './domande.js?v=202612131622';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -111,6 +111,7 @@ function crit(d) {
     g('Cosa si porta a casa', len(d.output) >= 30, len(d.output) > 0),
     g('Prova di PO', len(d.prova) >= 15, len(d.prova) > 0),
     g('Impegno fisico', !!d.fisico, false),
+    g('Capacità richieste', len(d.capacita) >= 3, len(d.capacita) > 0),
     g('Etichette', (d.etichette || []).length >= 1, false),
     g('Aggancio alla cornice', len(d.cornice) >= 40, len(d.cornice) > 0),
   ];
@@ -171,7 +172,7 @@ function header(route) {
   const groups = [
     ['isola', "L'isola", [['isola', 'La mappa', "I 24 corsi sull'isola"], ...(maestro ? [['passaporto', 'Gli approdi', 'I tuoi 6 timbri']] : []), ['numeri', 'I numeri', 'Su chi stai programmando'], ['equipaggio', "L'equipaggio", "Chi c'è a bordo"]]],
     ['rotta', 'La rotta', [['ambiti', 'I contesti', 'Erranti, Avamposti, Crocevia'], ['vademecum', 'Il portolano', 'Le regole del gioco'], ['spunti', 'Gli spunti', 'Idee per progettare'], ['po', 'Le prove PO', 'Il legame con le specialità']]],
-    ['cantiere', maestro ? 'Il tuo diario di bordo' : 'Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Attività, time table, materiali'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spesa prevista'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
+    ['cantiere', 'Il diario di bordo', [['scheda', "L'abstract", 'Quello che leggono i ragazzi'], ['corso', 'Il corso', 'Attività, time table, materiali'], ['capi', 'I Capi Corso', 'Chi ci sta e chi manca'], ['budget', 'Il budget', 'Tetto e spesa prevista'], ['domande', 'Le domande', 'Quello che non decidi da solo']]],
     ['tappe', 'Il punto carta', [['calendario', 'Il calendario', 'Le scadenze'], ['riunioni', 'Le riunioni', 'Cosa si fa in ciascuna']]],
     ['plancia', 'La plancia', [['rubrica', 'La rubrica', 'Telefoni ed email di tutti'], ...(isGdl() ? [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"]] : []), ...(isAdmin() || ruolo() === 'settore' ? [['persone', 'Le persone', 'Chi ha un ruolo']] : [])]]
   ];
@@ -294,7 +295,7 @@ function viewIsola(part) {
     : `<div class="stat panel" style="padding:18px 22px;border-radius:22px"><b class="mint">${fatte}<span style="font-size:24px;color:var(--muted)">/24</span></b><span>abstract consegnati</span><small class="muted">${S.arc.filter((c) => c.preso).length} corsi già presi</small></div>`;
   const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Gli approdi di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 6 · livello ${LEVELS[levelOf(n)]}${n < 6 ? ' · si accendono da soli quando il pezzo è fatto' : ''}</span></div>
     <div class="stamps">${STAMPS.map(([k, t, sub, man], i) => { const on = !!d.timbri?.[k]; const stl = on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; return `<button class="stamp" disabled style="cursor:default" aria-pressed="${on}"><i style="${stl};transform:rotate(${on ? (i % 2 ? 6 : -8) : 0}deg)">${on ? '✓' : i + 1}</i><b>${t}</b><small>${on ? 'timbrato' : sub}</small></button>`; }).join('')}</div></section>` : '';
-  const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-cosa', len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 'f-cornice', len(d.cornice) >= 40], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0]];
+  const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-cosa', len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 'f-cornice', len(d.cornice) >= 40], ['Scrivi le capacità richieste', 'f-capacita', len(d.capacita) >= 3], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
   const quests = mine ? `<section class="panel softmint"><div class="kicker" style="color:var(--mint)">Prossimi passi</div><ul>${open.length ? open.map((t) => `<li><a href="#/scheda" data-act="gof" data-f="${t[1]}" style="color:var(--mint);font-weight:700">${t[0]} →</a></li>`).join('') : '<li>L\'abstract è completo.</li>'}</ul></section>` : '';
   if (part === 'passaporto') {
@@ -354,29 +355,31 @@ function viewScheda() {
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase: cosa la pattuglia sa raccontare, mostrare o insegnare a chi non c'era, a fine giornata.", "«Una scaletta di fuoco di bivacco pronta da riusare in Reparto.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
-  <div class="fld"><label>6 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div>${FH("Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata.")}</div>
-  <div class="fld"><label for="f-cornice">7 · Aggancio alla cornice <small>· «Quale gesto di coraggio rende possibile il tuo corso?»</small></label><textarea id="f-cornice" rows="2" data-f="cornice" placeholder="Es. Crocevia: incontrare chi non conosci. Scrivi dove e come lo vedrete nella giornata.">${esc(d.cornice)}</textarea>${FH("Quale gesto di coraggio rende possibile il tuo corso e dove lo si vede nella giornata. La cornice è spiegata in «I contesti».")}</div>
+  <div class="fld"><label for="f-capacita">6 · Capacità richieste <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
+  <div class="fld"><label>7 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div>${FH("Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata.")}</div>
+  <div class="fld"><label for="f-cornice">8 · Aggancio alla cornice <small>· «Quale gesto di coraggio rende possibile il tuo corso?»</small></label><textarea id="f-cornice" rows="2" data-f="cornice" placeholder="Es. Crocevia: incontrare chi non conosci. Scrivi dove e come lo vedrete nella giornata.">${esc(d.cornice)}</textarea>${FH("Quale gesto di coraggio rende possibile il tuo corso e dove lo si vede nella giornata. La cornice è spiegata in «I contesti».")}</div>
   <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="timbra" id="timbra">Timbra l'abstract</button><span class="save" id="save">${d.timbri?.scheda ? 'Abstract già timbrato' : 'Salvata in automatico'}</span></div></div></div>
   <aside class="grow" style="flex:1 1 400px;max-width:520px;display:flex;flex-direction:column;gap:14px"><div><div class="kicker amber" style="color:var(--amber)">Il simulatore</div><span class="note">Così i ragazzi vedranno il tuo corso nell'app delle iscrizioni. Scrivi a sinistra: la carta cambia qui.</span></div>
-  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
+  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>DA SAPER FARE</dt><dd id="v-capacita"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
   <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, riscrivi «Cosa si fa».</div></div></aside></section>`;
 }
 function refreshScheda() {
   const d = S.scheda.dati || {}; const cr = crit(d); const done = cr.filter((x) => x[1] === 2).length;
   const sty = [['Manca', 'var(--coral)'], ['Quasi', 'var(--amber)'], ['Fatto', 'var(--mint)']];
   const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
-  set('pct', Math.round(done / 7 * 100) + '%');
-  const pb = $('#pbar'); if (pb) pb.style.width = done / 7 * 100 + '%';
-  set('msg', done === 7 ? 'Tutto l\'abstract è pronto: puoi timbrare.' : done >= 5 ? `Ci sei quasi. Ne mancano ${7 - done} e hai il timbro.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
+  set('pct', Math.round(done / 8 * 100) + '%');
+  const pb = $('#pbar'); if (pb) pb.style.width = done / 8 * 100 + '%';
+  set('msg', done === 8 ? 'Tutto l\'abstract è pronto: puoi timbrare.' : done >= 6 ? `Ci sei quasi. Ne mancano ${8 - done} e hai il timbro.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
   const ch = $('#checks'); if (ch) ch.innerHTML = cr.map(([n, s]) => `<div><span class="pill" style="background:${sty[s][1]}">${sty[s][0]}</span><span>${n}</span></div>`).join('');
   set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
   set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
   set('v-cosa', len(d.cosa) ? d.cosa : 'Qui comparirà quello che scrivi in «Cosa si fa».');
   const vp = $('#v-prova'); if (vp) { const L = poListOf(d).filter((e) => len(e.testo)); vp.innerHTML = L.length ? L.map((e, i) => `<div${i ? ' style="margin-top:8px"' : ''}><b>${esc(e.spec || 'Prova libera')} · prova ${e.n}${i ? '' : ' (principale)'}</b><br>${esc(e.testo)}${len(e.nota) ? `<br><i>${esc(e.nota)}</i>` : ''}</div>`).join('') : 'Da scegliere: la prova di PO che chiude la specialità.'; }
   set('v-output', len(d.output) ? d.output : 'Da scrivere.');
+  set('v-capacita', len(d.capacita) ? d.capacita : 'Da scrivere.');
   set('v-cornice', len(d.cornice) ? d.cornice : 'Dove, oggi, la nostra pattuglia è stata coraggiosa insieme?');
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
-  const tb = $('#timbra'); if (tb) { tb.disabled = !canWrite(S.schedaCorso) || done < 7 || !!d.timbri?.scheda; tb.textContent = d.timbri?.scheda ? 'Abstract timbrato ✓' : 'Timbra l\'abstract'; }
+  const tb = $('#timbra'); if (tb) { tb.disabled = !canWrite(S.schedaCorso) || done < 8 || !!d.timbri?.scheda; tb.textContent = d.timbri?.scheda ? 'Abstract timbrato ✓' : 'Timbra l\'abstract'; }
   document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('#etichette .pillbtn').forEach((b) => { const on = (d.etichette || []).includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }

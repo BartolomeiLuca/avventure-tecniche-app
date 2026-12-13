@@ -65,16 +65,17 @@ export function createCorso({ sb, esc, toast }) {
   /* ---------- caricamento ---------- */
   async function loadCorso(code) {
     Z.code = code;
-    const [i, m, a, q] = await Promise.all([
+    const [i, m, a, q, sc] = await Promise.all([
       sb.from('corsi').select('*').eq('codice', code).single(),
       sb.from('momenti').select('*').eq('corso', code).order('ordine'),
       sb.from('materiali').select('*').eq('corso', code).order('nome'),
       sb.from('corso_quadro').select('*').eq('corso', code).maybeSingle(),
+      sb.from('schede').select('dati').eq('corso', code).maybeSingle(),
     ]);
     if (i.error) throw i.error; if (m.error) throw m.error; if (a.error) throw a.error; if (q.error) throw q.error;
     let quadro = q.data;
     if (!quadro) { const ins = await sb.from('corso_quadro').insert({ corso: code }).select().single(); quadro = ins.data || null; }
-    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b: [] };
+    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b: [] }; Z.cap = (sc && sc.data && sc.data.dati && sc.data.dati.capacita) || '';
   }
 
   /* ---------- il corso ---------- */
@@ -85,8 +86,9 @@ export function createCorso({ sb, esc, toast }) {
     <input ${d} data-k="quantita" data-n="1" inputmode="decimal" value="${esc(m.quantita)}" aria-label="Quantità" style="max-width:76px">
     <select ${d} data-k="base" aria-label="Base">${opt(BASI, m.base)}</select>
     <select ${d} data-k="natura" aria-label="Natura">${opt(NATURA, natura(m))}</select>
-    <input ${d} data-k="link" type="url" value="${esc(m.link || '')}" placeholder="Link per l'acquisto (es. Amazon)" aria-label="Link per l'acquisto" style="flex:2 1 240px">
-    <input ${d} data-k="costo_unitario" inputmode="decimal" value="${m.costo_unitario != null ? String(m.costo_unitario).replace('.', ',') : ''}" placeholder="€ a pezzo" aria-label="Costo di un pezzo in euro" style="max-width:104px;flex:0 1 104px">
+    <label class="note" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;white-space:nowrap"><input ${d} data-k="da_casa" type="checkbox" ${m.da_casa ? 'checked' : ''} style="width:auto"> Lo portano i ragazzi da casa</label>
+    ${m.da_casa ? '<span class="note" style="flex:2 1 240px;font-size:13px">A carico dei ragazzi: non entra nel budget.</span>' : `<input ${d} data-k="link" type="url" value="${esc(m.link || '')}" placeholder="Link per l'acquisto (es. Amazon)" aria-label="Link per l'acquisto" style="flex:2 1 240px">
+    <input ${d} data-k="costo_unitario" inputmode="decimal" value="${m.costo_unitario != null ? String(m.costo_unitario).replace('.', ',') : ''}" placeholder="€ a pezzo" aria-label="Costo di un pezzo in euro" style="max-width:104px;flex:0 1 104px">`}
     <span class="tot" data-mc="${m.id}"></span><button class="x" data-cz="delmat" data-id="${m.id}" aria-label="Elimina materiale">✕</button></div>`;
   }
   function quadroHtml() {
@@ -131,10 +133,10 @@ export function createCorso({ sb, esc, toast }) {
   }
   function totaliHtml() {
     const g = {};
-    Z.mat.forEach((m) => { const k = (m.nome || '').trim().toLowerCase() + '|' + natura(m); g[k] = g[k] || { nome: m.nome, nat: natura(m), per: 0, tot: 0, cost: 0, conCosto: false, n: 0 }; g[k].per += perIst(m); g[k].tot += totale(m); if (m.costo_unitario != null && m.costo_unitario !== '') { g[k].cost += totale(m) * num(m.costo_unitario); g[k].conCosto = true; } g[k].n++; });
+    Z.mat.forEach((m) => { const k = (m.nome || '').trim().toLowerCase() + '|' + natura(m) + '|' + (m.da_casa ? 'c' : ''); g[k] = g[k] || { nome: m.nome, nat: natura(m), casa: !!m.da_casa, per: 0, tot: 0, cost: 0, conCosto: false, n: 0 }; g[k].per += perIst(m); g[k].tot += totale(m); if (!m.da_casa && m.costo_unitario != null && m.costo_unitario !== '') { g[k].cost += totale(m) * num(m.costo_unitario); g[k].conCosto = true; } g[k].n++; });
     const rows = Object.values(g).filter((r) => r.nome).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
     if (!rows.length) return '<span class="note">Quando aggiungi i materiali, qui compaiono i totali per tutto il campo.</span>';
-    return `<div class="trow head"><span>Materiale</span><span>Per istanza</span><span>Totale corso</span><span>Costo</span></div>${rows.map((r) => `<div class="trow"><span>${esc(r.nome)}${r.nat ? ` <small class="muted">· ${NATURA.find((n) => n[0] === r.nat)[1]}</small>` : ''}</span><span>${f1(r.per)}</span><b>${f1(r.tot)}</b><span>${r.conCosto ? '€ ' + f1(r.cost) : '—'}</span></div>`).join('')}<div class="trow"><span><b>Costo stimato</b> <small class="muted">· solo dove hai indicato il costo</small></span><span></span><span></span><b>€ ${f1(rows.reduce((x, r) => x + r.cost, 0))}</b></div>`;
+    return `<div class="trow head"><span>Materiale</span><span>Per istanza</span><span>Totale corso</span><span>Costo</span></div>${rows.map((r) => `<div class="trow"><span>${esc(r.nome)}${r.nat ? ` <small class="muted">· ${NATURA.find((n) => n[0] === r.nat)[1]}${r.casa ? ' · da casa' : ''}</small>` : ''}</span><span>${f1(r.per)}</span><b>${f1(r.tot)}</b><span>${r.casa ? 'a carico dei ragazzi' : r.conCosto ? '€ ' + f1(r.cost) : '—'}</span></div>`).join('')}<div class="trow"><span><b>Costo stimato</b> <small class="muted">· solo dove hai indicato il costo</small></span><span></span><span></span><b>€ ${f1(rows.reduce((x, r) => x + r.cost, 0))}</b></div>`;
   }
   function refreshDerived() {
     const tl = timeline();
@@ -149,7 +151,7 @@ export function createCorso({ sb, esc, toast }) {
     const tt = document.getElementById('cztable'); if (tt) tt.innerHTML = Z.mom.length ? tableHtml(tl) : '<span class="note">Quando aggiungi i momenti, qui compare il time table della giornata.</span>';
     const tot = Z.mom.reduce((s, m) => s + (m.durata_min || 0), 0);
     const e = document.getElementById('czdur'); if (e) e.textContent = durFmt(tot);
-    Z.mat.forEach((m) => { const e2 = document.querySelector(`[data-mc="${m.id}"]`); if (e2) e2.textContent = `${f1(perIst(m))} / ist. · ${f1(totale(m))} tot.${m.costo_unitario != null && m.costo_unitario !== '' ? ' · € ' + f1(totale(m) * num(m.costo_unitario)) : ''}`; });
+    Z.mat.forEach((m) => { const e2 = document.querySelector(`[data-mc="${m.id}"]`); if (e2) e2.textContent = `${f1(perIst(m))} / ist. · ${f1(totale(m))} tot.${m.da_casa ? ' · da casa' : m.costo_unitario != null && m.costo_unitario !== '' ? ' · € ' + f1(totale(m) * num(m.costo_unitario)) : ''}`; });
     const t = document.getElementById('cztot'); if (t) t.innerHTML = totaliHtml();
   }
   const selector = (scope) => (scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === Z.code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '');
@@ -175,7 +177,8 @@ export function createCorso({ sb, esc, toast }) {
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Il time table del corso</h2><p class="note" style="margin:0">Si compone da solo mentre aggiungi i momenti, dentro gli orari fissi. In rosso quello che non li rispetta.</p><div id="cztable"></div></section>
     <div class="list" id="czlist" style="gap:12px">${Z.mom.map((m, k) => momHtml(m, k, tl, can)).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun momento ancora. Parti da quello di apertura: aggiungilo qui sotto e trascinalo (con le frecce) nell\'ordine giusto.</span></div>'}</div>
     ${can ? '<div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addmom">+ Aggiungi un momento</button><span class="save czsave"></span></div>' : ''}
-    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app.</p><fieldset class="mats" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</fieldset>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
+    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Capacità richieste</h2><p class="note" style="margin:0 0 10px">Quello che un ragazzo deve già saper fare per partecipare (per esempio saper nuotare). Si scrive nell'abstract, così lo leggono anche i ragazzi e i Capi Reparto.</p>${Z.cap ? `<p style="margin:0 0 8px;font-size:15px">${esc(Z.cap)}</p>` : '<p class="note" style="margin:0 0 8px"><b>Non è ancora scritto.</b> Se non serve niente, scrivi «Nessuna».</p>'}<a href="#/scheda" data-act="gof" data-f="f-capacita" style="color:var(--mint);font-weight:800">${can ? (Z.cap ? 'Modificale nell\'abstract →' : 'Scrivile nell\'abstract →') : 'Vai all\'abstract →'}</a></section>
+    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app. Se un materiale lo portano i ragazzi da casa, spunta la casella: non entra nel budget.</p><fieldset class="mats" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</fieldset>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Piano B, sicurezza e benessere</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso e per tutte le istanze, non momento per momento.</p><fieldset style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${quadroHtml()}</fieldset></section>
     <section class="panel"><h2 class="h2" style="margin-bottom:6px">Materiali: i totali per tutto il campo</h2><p class="note" style="margin:0 0 12px">Riutilizzabile = serve una volta per istanza. Monouso, di recupero e il resto si rinnovano ogni giorno (${i.giorni}).</p><div class="totals" id="cztot"></div></section>`;
     return html;
@@ -231,6 +234,7 @@ export function createCorso({ sb, esc, toast }) {
       if (tb === 'materiali' && k === 'natura') {
         const up = { riutilizzabile: val === 'riutilizzabile', monouso: val === 'monouso', di_recupero: val === 'di_recupero' }; Object.assign(r, up); patch(tb, id, up); refreshDerived(); return;
       }
+      if (tb === 'materiali' && k === 'da_casa') { r.da_casa = !!val; patch(tb, id, { da_casa: !!val }); flush().then(() => rerender()); return; }
       if (k === 'costo_unitario') { const n = String(val).trim() === '' ? null : Math.max(0, num(val)); r.costo_unitario = n; patch(tb, id, { costo_unitario: n }); refreshDerived(); return; }
       if (k === 'quantita') { const n = num(val); r.quantita = n > 0 ? n : r.quantita; if (n > 0) patch(tb, id, { quantita: n }); refreshDerived(); return; }
       if (k === 'durata_min') { val = Math.max(5, parseInt(val, 10) || 5); }
