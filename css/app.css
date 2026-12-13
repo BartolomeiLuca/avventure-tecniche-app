@@ -394,7 +394,7 @@ dialog.spdlg::backdrop{background:rgba(5,8,25,.72)}
 .dqgt small{color:var(--muted);font-weight:600;font-size:15px}
 .panel .kicker+.fld{margin-top:10px}
 
-.guida{border:1px solid var(--line);border-radius:16px;background:transparent;overflow:hidden}
+.guida{border:1px solid var(--line);border-bottom:2px solid var(--mint);border-radius:16px;background:transparent;overflow:hidden}
 .guida>summary{cursor:pointer;list-style:none;padding:10px 16px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .guida>summary::-webkit-details-marker{display:none}
 .guida>summary::before{content:'ⓘ';color:var(--amber);font-size:15px}
