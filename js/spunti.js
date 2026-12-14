@@ -3,7 +3,6 @@ const CARDS = [
   { id: 'protagonismo', pill: 'Protagonismo', gruppo: 'req' },
   { id: 'brave', pill: 'Brave Space', gruppo: 'req' },
   { id: 'ruoli', pill: 'Ruoli per annate', gruppo: 'req' },
-  { id: 'output', pill: 'Output', gruppo: 'req' },
   { id: 'po', pill: 'Aggancio PO', gruppo: 'req' },
   { id: 'restituzione', pill: 'Rielaborazione', gruppo: 'req' },
   { id: 'costruire', pill: 'Costruire un’attività', gruppo: 'mestiere' },

@@ -37,7 +37,7 @@ export function createBudget({ sb, esc, toast }) {
 
   async function load(code) {
     B.code = code;
-    const [a, b, z] = await Promise.all([sb.from('budget_corso').select('*').eq('corso', code).maybeSingle(), sb.from('materiali').select('*').eq('corso', code).order('nome'), sb.from('corsi').select('istanze,istanze_base,ragazzi_per_istanza,pattuglie_per_istanza,giorni').eq('codice', code).maybeSingle()]);
+    const [a, b, z] = await Promise.all([sb.from('budget_corso').select('*').eq('corso', code).maybeSingle(), sb.from('materiali').select('*').eq('corso', code).order('nome'), sb.from('corsi').select('istanze,istanze_base,capi_corso,ragazzi_per_istanza,pattuglie_per_istanza,giorni').eq('codice', code).maybeSingle()]);
     if (a.error) throw a.error; if (b.error) throw b.error;
     B.bud = a.data; B.mat = b.data || []; B.z = z.data || null;
   }
@@ -45,7 +45,7 @@ export function createBudget({ sb, esc, toast }) {
   async function view(code, scope, selector, nome) {
     await load(code);
     const b = B.bud; const { t, prev, left } = calcSpese();
-    const nRag = B.z ? Math.round(Number(B.z.ragazzi_per_istanza) * B.z.istanze_base * B.z.giorni * 10) / 10 : 0;
+    const nRag = B.z ? Math.round(Number(B.z.ragazzi_per_istanza) * ((B.z.capi_corso || B.z.istanze * 2) / 2) * B.z.giorni * 10) / 10 : 0;
     const quadro = t != null
       ? `<div class="bdhead"><div><small>TETTO DEL CORSO</small><b class="amber">${fmtE(t)}</b></div><div><small>PREVISTO</small><b>${fmtE(prev)}</b></div><div><small>DISPONIBILE</small><b style="color:${left < 0 ? 'var(--coral)' : 'var(--mint)'}">${fmtE(left)}</b></div></div>
          ${barHtml(0, prev, t)}

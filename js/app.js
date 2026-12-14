@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612141040';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141040';
-import { createCorso } from './corso.js?v=202612141040';
-import { createDoc } from './doc.js?v=202612141040';
-import { createPO } from './po.js?v=202612141040';
-import { createBudget } from './budget.js?v=202612141040';
-import { createEquipaggio } from './equipaggio.js?v=202612141040';
-import { createNumeri } from './numeri.js?v=202612141040';
-import { createSpunti } from './spunti.js?v=202612141040';
-import { createDomande } from './domande.js?v=202612141040';
+import { createClient } from './supabase.js?v=202612141049';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141049';
+import { createCorso } from './corso.js?v=202612141049';
+import { createDoc } from './doc.js?v=202612141049';
+import { createPO } from './po.js?v=202612141049';
+import { createBudget } from './budget.js?v=202612141049';
+import { createEquipaggio } from './equipaggio.js?v=202612141049';
+import { createNumeri } from './numeri.js?v=202612141049';
+import { createSpunti } from './spunti.js?v=202612141049';
+import { createDomande } from './domande.js?v=202612141049';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -156,6 +156,19 @@ async function derivaTimbri() {
   const cur = S.scheda.dati?.timbri || {};
   if (!!cur.squadra !== squadra) { await saveScheda({ timbri: { ...cur, squadra } }, true); }
   const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc;
+}
+async function schedaBox(code) {
+  if (!canWrite(code)) return '';
+  try { await derivaTimbri(); } catch (e) { /* si usa lo stato già in memoria */ }
+  const x = approdi(code).find((a) => a.k === 'scheda'); if (!x) return '';
+  const quando = fmt(x.scad);
+  let corpo;
+  if (x.on) corpo = `<p style="margin:0;font-weight:800;color:var(--mint)">Scheda di Corso consegnata ✓ ${x.c?.stato === 'ok' ? '· letta: Ok' : '· in lettura'}</p><p class="note" style="margin:8px 0 0">Il tuo Responsabile di Contesto la legge e risponde: Ok oppure una richiesta di revisione, con una nota. Se serve rivederla, qui compare il pulsante per consegnarla di nuovo.</p>`;
+  else corpo = `${x.rev ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0;margin-bottom:12px"><b>Ti è stata chiesta una revisione.</b> ${esc(x.c?.nota || '')}<div style="font-size:13px;font-weight:600;margin-top:4px">Sistema quello che serve qui sopra, poi consegna di nuovo.</div></div>` : ''}
+    <p class="note" style="margin:0 0 10px">Quando premi il pulsante, il Responsabile di Contesto e i Responsabili AT ricevono una mail e leggono la scheda. Se serve ti chiedono una revisione, con una nota: la trovi qui. Il pulsante controlla che non manchi nulla.</p>
+    ${x.manca.length ? `<p class="note" style="margin:0 0 10px"><b>Ancora da completare:</b> ${esc(x.manca.join(', '))}.</p>` : '<p class="note" style="margin:0 0 10px"><b>Tutto compilato.</b> Puoi consegnare.</p>'}
+    <div class="row" style="align-items:center;gap:14px"><button class="btn" data-act="consegno" data-t="scheda">${x.rev ? 'Consegno di nuovo la Scheda di Corso' : 'Consegno la Scheda di Corso'}</button><span class="note">Scadenza: ${quando}</span></div>`;
+  return `<section class="panel softmint" id="schedabox"><h2 class="h2" style="margin-bottom:8px">Consegna la Scheda di Corso</h2>${corpo}</section>`;
 }
 async function saveScheda(patch, immediate) {
   if (!canWrite(S.schedaCorso)) return;
@@ -404,12 +417,12 @@ function viewScheda() {
   const revHtml = revA ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><b>Ti è stata chiesta una revisione.</b> ${esc(revA.nota || '')}<div style="font-size:13px;font-weight:600;margin-top:4px">Sistemala e consegna di nuovo.</div></div>` : '';
   return `${sel}<div><button class="btn" data-act="scaricascheda" data-c="${code}">Scarica la tua scheda</button> <span class="note" style="margin-left:8px">Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell'app.</span></div>${revHtml}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
   <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento abstract</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
-  ${SP.bar(['protagonismo', 'brave', 'ruoli', 'output', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i 6 requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
+  ${SP.bar(['protagonismo', 'brave', 'ruoli', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
   <div class="fld"><label>Specialità <small>· fissa, la decide il catalogo</small></label><div class="speclock">${esc(specNome(c))}</div></div>
   <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}">${FH("Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».", "«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».")}</div>
   <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· 2-3 frasi che fanno venire voglia</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span>${FH("È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.", "«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»")}</div>
-  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.", "«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»")}</div>
+  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.", "«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
   <div class="fld"><label for="f-capacita">6 · Capacità richieste <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
@@ -586,7 +599,7 @@ async function render(soft) {
           if (!canWrite(code)) lockMain(main);
         } else {
           if (route === 'corso') await NUM.load();
-          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await gb(route)}${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' })) : await CZ.viewCapi(code, scope, canWrite(code), isAdmin())}</div>`;
+          main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await gb(route)}${route === 'corso' ? await CZ.viewCorso(code, scope, canWrite(code), SP.bar(['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura'], { titolo: 'Mentre costruisci i momenti', nota: 'Lancio, sviluppo, conclusione: tocca per le regole.' }), await schedaBox(code)) : await CZ.viewCapi(code, scope, canWrite(code), isAdmin())}</div>`;
           if (route === 'corso') NUM.animate(main);
           CZ.afterRender(route);
           if (!canWrite(code)) lockMain(main);
@@ -743,6 +756,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'consegno' || a === 'timbra') {
     const tipo = b.dataset.t || 'abstract'; const code = myCourse(); if (!code) return;
     b.disabled = true;
+    if (tipo === 'scheda' || tipo === 'completa') { try { await derivaTimbri(); } catch (e) { /* ok */ } const ap = approdi(code).find((q) => q.k === tipo); if (ap && ap.manca.length) { toast('Manca ancora: ' + ap.manca.slice(0, 4).join(', ')); b.disabled = false; await render(true); return; } }
     if (tipo === 'abstract') { clearTimeout(saveTimer); const sv = await sb.from('schede').update({ dati: S.scheda.dati }).eq('corso', code); if (sv.error) { toast('Errore: ' + sv.error.message); b.disabled = false; return; } }
     const { error } = await sb.rpc('consegna', { p_corso: code, p_tipo: tipo });
     if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
