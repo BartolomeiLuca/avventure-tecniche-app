@@ -45,12 +45,12 @@ export function createBudget({ sb, esc, toast }) {
   async function view(code, scope, selector, nome) {
     await load(code);
     const b = B.bud; const { t, prev, left } = calcSpese();
-    const nRag = B.z ? Math.round(Number(B.z.ragazzi_per_istanza) * B.z.istanze_base * B.z.giorni) : 0;
+    const nRag = B.z ? Math.round(Number(B.z.ragazzi_per_istanza) * B.z.istanze_base * B.z.giorni * 10) / 10 : 0;
     const quadro = t != null
       ? `<div class="bdhead"><div><small>TETTO DEL CORSO</small><b class="amber">${fmtE(t)}</b></div><div><small>PREVISTO</small><b>${fmtE(prev)}</b></div><div><small>DISPONIBILE</small><b style="color:${left < 0 ? 'var(--coral)' : 'var(--mint)'}">${fmtE(left)}</b></div></div>
          ${barHtml(0, prev, t)}
          ${left < 0 ? `<p class="note" style="color:var(--coral);font-weight:700;margin:8px 0 0">I materiali superano il tetto di ${fmtE(-left)}. Parlane con il tuo Responsabile di Contesto prima di comprare.</p>` : ''}
-         <p class="bdmini"><span>A ragazzo <b>${fmtE(b.per_ragazzo)}</b>${nRag ? ` su ${nRag} presenze` : ''}</span><span>Per istanza <b>${fmtE(b.per_istanza)}</b>${B.z ? ` (${B.z.istanze} istanze)` : ''}</span></p>
+         <p class="bdmini"><span>A ragazzo <b>${fmtE(b.per_ragazzo)}</b>${nRag ? ` su ${nRag.toLocaleString('it-IT')} presenze` : ''}</span><span>Per istanza <b>${fmtE(b.per_istanza)}</b>${B.z ? ` (${B.z.istanze} istanze)` : ''}</span></p>
          <p class="note" style="margin:6px 0 0;font-size:13px">Il tetto vale per <b>tutte le istanze e tutti i giorni</b>, non per una giornata. Il previsto si calcola dai materiali di «Il corso».</p>`
       : `<p class="note" style="font-size:15px;margin:0">Per questo corso non c'è un budget assegnato.</p>`;
     return `${selector}<div><div class="kicker">Il tetto</div><h1 class="display h1" style="font-size:clamp(28px,3.6vw,40px);margin-top:10px">Il budget di ${esc(nome)}</h1></div>
