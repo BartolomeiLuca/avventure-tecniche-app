@@ -1,3 +1,4 @@
+import { docxBlob, scarica } from './docx.js?v=202612140910';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
@@ -64,7 +65,7 @@ export function createCorso({ sb, esc, toast }) {
     }
     return out;
   }
-  function tableHtml(tl) {
+  function tableRows(tl) {
     const fine = fineGiorno(); const d0 = toMin(dstart());
     const rows = tl.map((t) => { const m = Z.mom.find((x) => x.id === t.id); return { s: t.start, e: t.end, label: m.titolo || 'Senza titolo', chi: m.affidato_a, warn: t.warn }; });
     rows.push({ s: d0, e: d0 + APERTURA, label: 'Quadrato di apertura', auto: true });
@@ -72,6 +73,10 @@ export function createCorso({ sb, esc, toast }) {
     rows.push({ s: fine - riel() - CHIUSURA, e: riel() ? fine - CHIUSURA : null, label: 'Momento di rielaborazione' + (riel() ? '' : ' · durata da scrivere'), auto: true });
     rows.push({ s: fine - CHIUSURA, e: fine, label: 'Quadrato di chiusura', auto: true });
     rows.sort((x, y) => x.s - y.s);
+    return rows;
+  }
+  function tableHtml(tl) {
+    const rows = tableRows(tl);
     return `<div class="tt">${rows.map((r) => `<b${r.warn ? ' style="color:var(--coral)"' : ''}>${hhmm(r.s)}${r.e ? '–' + hhmm(r.e) : ''}</b><span>${esc(r.label)}${r.fixed ? ' <small class="fix">non negoziabile</small>' : ''}${r.auto ? ' <small class="fix">automatico</small>' : ''}${r.chi ? ` <small>· ${esc(r.chi)}</small>` : ''}${r.warn ? ` <small style="color:var(--coral)">· ${r.warn}</small>` : ''}</span><small>${r.e ? durFmt(r.e - r.s) : ''}</small>`).join('')}</div>`;
   }
 
@@ -88,7 +93,7 @@ export function createCorso({ sb, esc, toast }) {
     if (i.error) throw i.error; if (m.error) throw m.error; if (a.error) throw a.error; if (q.error) throw q.error;
     let quadro = q.data;
     if (!quadro) { const ins = await sb.from('corso_quadro').insert({ corso: code }).select().single(); quadro = ins.data || null; }
-    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, blocco: x.blocco === 'pomeriggio' ? 'pomeriggio' : 'mattino', scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mom.sort((x, y) => (x.blocco === y.blocco ? x.ordine - y.ordine : x.blocco === 'mattino' ? -1 : 1)); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b: [] }; Z.cap = (sc && sc.data && sc.data.dati && sc.data.dati.capacita) || '';
+    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, blocco: x.blocco === 'pomeriggio' ? 'pomeriggio' : 'mattino', scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mom.sort((x, y) => (x.blocco === y.blocco ? x.ordine - y.ordine : x.blocco === 'mattino' ? -1 : 1)); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b: [] }; Z.dati = (sc && sc.data && sc.data.dati) || {}; Z.cap = Z.dati.capacita || '';
   }
 
   /* ---------- il corso ---------- */
@@ -172,6 +177,32 @@ export function createCorso({ sb, esc, toast }) {
     return `<section class="panel"><h2 class="h2" style="margin-bottom:2px">La giornata tipo · ${nome}</h2><p class="note" style="margin:0">${i.ambito === 'Crocevia' ? 'Gli orari sono orientativi, tranne le 12:00.' : 'Gli orari sono orientativi, tranne le <b>12:00</b> e le <b>16:30</b>.'} Quelli segnati «non negoziabili» non si spostano: i momenti si disegnano dentro questa cornice.</p>
       <div class="tt">${rows.map(([h, t, d, f]) => `<b>${h}</b><span>${t}${f === 2 ? ' <small class="fix">automatico</small>' : f ? ' <small class="fix">non negoziabile</small>' : ''}</span><small>${d}</small>`).join('')}</div></section>`;
   }
+  async function scaricaScheda(code, specNome) {
+    await loadCorso(code); const d = Z.dati || {}; const i = Z.info; const q = Z.q || {}; const tl = timeline();
+    const v = (x) => (String(x ?? '').trim() || '—');
+    const B = [{ t: 'title', text: v(d.titolo || i.nome) }, { t: 'sub', text: `${code} · ${i.ambito} · ${specNome || ''} · aggiornata il ${new Date().toLocaleDateString('it-IT')}` }];
+    B.push({ t: 'h1', text: 'Il corso in breve' });
+    [['Cosa si fa', d.cosa], ['Cosa si porta a casa', d.output], ['Specialità PO', specNome], ['Prova di PO', d.prova], ['Impegno fisico', d.fisico], ['Capacità richieste', d.capacita], ['Etichette', (d.etichette || []).join(', ')], ['Quale gesto di coraggio rende possibile il corso', d.cornice]].forEach(([l, t]) => B.push({ t: 'lab', label: l + ':', text: v(t) }));
+    B.push({ t: 'h1', text: 'La giornata' });
+    B.push({ t: 'table', widths: [1700, 5200, 1600, 1100], rows: [['Orario', 'Momento', 'Chi', 'Durata'], ...tableRows(tl).map((r) => [hhmm(r.s) + (r.e ? '–' + hhmm(r.e) : ''), r.label + (r.fixed ? ' (non negoziabile)' : r.auto ? ' (automatico)' : ''), r.chi || '', r.e ? durFmt(r.e - r.s) : ''])] });
+    for (const [blk, nome] of BLK) {
+      const ms = Z.mom.filter((m) => m.blocco === blk); if (!ms.length) continue;
+      B.push({ t: 'h2', text: nome });
+      for (const m of ms) {
+        const t0 = tl.find((x) => x.id === m.id);
+        B.push({ t: 'lab', label: `${m.titolo || 'Senza titolo'}${t0 ? ` (${hhmm(t0.start)}–${hhmm(t0.end)})` : ''}`, text: [m.cosa_si_fa, m.affidato_a ? `Conduce: ${m.affidato_a}` : ''].filter(Boolean).join(' · ') || '—' });
+        const sc = m.scaletta || []; if (sc.length) { let c = t0 ? t0.start : null; B.push({ t: 'table', widths: [900, 900, 2400, 5400], rows: [['Ora', 'Durata', 'Passo', 'Cosa si fa'], ...sc.map((r) => { const h = c != null ? hhmm(c) : ''; if (c != null) c += Number(r.dur) || 0; return [h, r.dur ? `${r.dur} min` : '', r.titolo, r.cosa]; })] }); }
+      }
+    }
+    B.push({ t: 'h1', text: 'Materiali (quantità per una istanza)' });
+    if (Z.mat.filter((m) => (m.nome || '').trim()).length) B.push({ t: 'table', widths: [3000, 1100, 1500, 1200, 2800], rows: [['Materiale', 'Quantità', 'Base', 'Costo a pezzo', 'Note'], ...Z.mat.filter((m) => (m.nome || '').trim()).map((m) => [m.nome, String(m.quantita ?? ''), (BASI.find((b) => b[0] === m.base) || [0, ''])[1], m.da_casa ? '—' : (m.costo_unitario != null && m.costo_unitario !== '' ? `${String(m.costo_unitario).replace('.', ',')} €` : ''), [m.da_casa ? 'lo portano i ragazzi da casa' : '', (NATURA.find((n) => n[0] === natura(m)) || [0, ''])[1], m.link || ''].filter(Boolean).join(' · ')])] });
+    else B.push({ t: 'p', text: '—' });
+    B.push({ t: 'h1', text: 'Piano B, sicurezza e benessere' });
+    const pb = (Array.isArray(q.piano_b) ? q.piano_b : []).map((r) => (r.a || '').trim()).filter(Boolean).join('\n');
+    [['Piano B', pb], ['Sicurezza', q.sicurezza_rischi], ['Benessere', q.benessere_note]].forEach(([l, t]) => B.push({ t: 'lab', label: l + ':', text: v(t) }));
+    const nome = `Scheda ${code} ${String(d.titolo || i.nome || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim()}`.trim().slice(0, 80);
+    scarica(docxBlob(B), nome + '.docx');
+  }
   const autoCard = (t, d, n) => `<div class="panel autob"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><b>${t}</b><small class="fix">automatico</small><span class="muted" style="font-size:13px;font-weight:700">${d}</span></div><span class="note" style="margin:0;font-size:13px">${n}</span></div>`;
   function blocco(k, nome, tl, can) {
     const mine = Z.mom.map((m, i) => [m, i]).filter(([m]) => m.blocco === k);
@@ -181,6 +212,7 @@ export function createCorso({ sb, esc, toast }) {
     await loadCorso(code);
     const tl = timeline(); const i = Z.info;
     const html = `${selector(scope)}<div><div class="kicker">Il corso vero</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${esc(i.nome)}: <span class="amber">momento per momento</span></h1></div>
+    <div><button class="btn" data-act="scaricascheda" data-c="${code}">Scarica la tua scheda</button> <span class="note" style="margin-left:8px">Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell'app.</span></div>
     ${extra || ''}
     ${timetable(i)}
     <section class="panel" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between"><span class="note" style="font-size:14px">Ogni giornata ripete lo stesso corso: <b>${i.istanze} istanze</b> in parallelo, <b>${i.giorni} giorni</b>, circa <b>${Math.round(i.ragazzi_per_istanza)} ragazzi</b> e <b>${Math.ceil(i.pattuglie_per_istanza)} pattuglie</b> per istanza (la media: può andare da 25 a 35 ragazzi, tieni un margine). Le quantità dei materiali si scrivono per <b>una</b> istanza: i totali li calcola l'app.</span>
@@ -296,5 +328,5 @@ export function createCorso({ sb, esc, toast }) {
     });
   }
   function afterRender(kind) { if (kind === 'corso') refreshDerived(); if (kind === 'capi') refreshCapi(); }
-  return { viewCorso, viewCapi, bind, afterRender, flush, code: () => Z.code };
+  return { viewCorso, viewCapi, bind, afterRender, flush, scaricaScheda, code: () => Z.code };
 }

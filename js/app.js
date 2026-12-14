@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612140901';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612140901';
-import { createCorso } from './corso.js?v=202612140901';
-import { createDoc } from './doc.js?v=202612140901';
-import { createPO } from './po.js?v=202612140901';
-import { createBudget } from './budget.js?v=202612140901';
-import { createEquipaggio } from './equipaggio.js?v=202612140901';
-import { createNumeri } from './numeri.js?v=202612140901';
-import { createSpunti } from './spunti.js?v=202612140901';
-import { createDomande } from './domande.js?v=202612140901';
+import { createClient } from './supabase.js?v=202612140910';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612140910';
+import { createCorso } from './corso.js?v=202612140910';
+import { createDoc } from './doc.js?v=202612140910';
+import { createPO } from './po.js?v=202612140910';
+import { createBudget } from './budget.js?v=202612140910';
+import { createEquipaggio } from './equipaggio.js?v=202612140910';
+import { createNumeri } from './numeri.js?v=202612140910';
+import { createSpunti } from './spunti.js?v=202612140910';
+import { createDomande } from './domande.js?v=202612140910';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -401,7 +401,7 @@ function viewScheda() {
   const chips = (arr, cur, act, cls) => arr.map((n) => `<button type="button" class="pillbtn ${cls} ${cur.includes(n) ? 'on' : ''}" data-act="${act}" data-v="${esc(n)}" aria-pressed="${cur.includes(n)}">${esc(n)}</button>`).join('');
   const revA = consOf(code, 'abstract')?.stato === 'revisione' ? consOf(code, 'abstract') : null;
   const revHtml = revA ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><b>Ti è stata chiesta una revisione.</b> ${esc(revA.nota || '')}<div style="font-size:13px;font-weight:600;margin-top:4px">Sistemala e consegna di nuovo.</div></div>` : '';
-  return `${sel}${revHtml}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
+  return `${sel}<div><button class="btn" data-act="scaricascheda" data-c="${code}">Scarica la tua scheda</button> <span class="note" style="margin-left:8px">Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell'app.</span></div>${revHtml}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
   <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento abstract</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
   ${SP.bar(['protagonismo', 'brave', 'ruoli', 'output', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i 6 requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
@@ -760,6 +760,7 @@ document.addEventListener('click', async (e) => {
     toast(e === 'ok' ? 'Letta: Ok. Il Maestro riceve una mail.' : 'Revisione richiesta: il Maestro riceve una mail.');
     S.arc = (await sb.rpc('arcipelago')).data || S.arc; await render(true); return;
   }
+  if (a === 'scaricascheda') { try { await CZ.flush?.(); const cc = S.arc.find((x) => x.codice === b.dataset.c); await CZ.scaricaScheda(b.dataset.c, cc ? specNome(cc) : ''); } catch (err) { toast('Non riesco a creare il file: ' + (err.message || err)); } return; }
   if (a === 'vaicorso') { S.czCode = b.dataset.c; location.hash = '#/corso'; return; }
   if (a === 'vaibudget') { S.czCode = b.dataset.c; location.hash = '#/budget'; return; }
   if (a === 'approva') {
