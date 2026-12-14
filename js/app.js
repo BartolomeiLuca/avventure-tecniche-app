@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612141049';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141049';
-import { createCorso } from './corso.js?v=202612141049';
-import { createDoc } from './doc.js?v=202612141049';
-import { createPO } from './po.js?v=202612141049';
-import { createBudget } from './budget.js?v=202612141049';
-import { createEquipaggio } from './equipaggio.js?v=202612141049';
-import { createNumeri } from './numeri.js?v=202612141049';
-import { createSpunti } from './spunti.js?v=202612141049';
-import { createDomande } from './domande.js?v=202612141049';
+import { createClient } from './supabase.js?v=202612141116';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141116';
+import { createCorso } from './corso.js?v=202612141116';
+import { createDoc } from './doc.js?v=202612141116';
+import { createPO } from './po.js?v=202612141116';
+import { createBudget } from './budget.js?v=202612141116';
+import { createEquipaggio } from './equipaggio.js?v=202612141116';
+import { createNumeri } from './numeri.js?v=202612141116';
+import { createSpunti } from './spunti.js?v=202612141116';
+import { createDomande } from './domande.js?v=202612141116';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -192,6 +192,7 @@ async function saveScheda(patch, immediate) {
 /* ---------- pezzi di interfaccia ---------- */
 const DESC = {
   isola: "Il campo a colpo d'occhio: 24 corsi sull'isola. Passa sopra un'isola per sapere cos'è, cliccala per aprire l'abstract.",
+  istanze: 'Quante istanze ha ogni corso e quanti ragazzi ci sono dentro. Dove sono troppe o troppo poche, si ricalibra: Capi Corso, budget e materiali seguono.',
   numeri: 'Quanti ragazzi arrivano, in quante pattuglie e per quante ore. Servono per progettare il corso su misura.',
   equipaggio: "Chi c'è a bordo: Responsabili e Maestri, con foto, presentazione e contatti. Cerca per nome, sezione o corso.",
   carta: "Come ti presenti agli altri: una foto e tre righe, che gli altri leggono nell'equipaggio.",
@@ -233,13 +234,13 @@ function header(route) {
   const groups = maestro ? [
     ['isola', ...G.isola], ['rotta', ...G.rotta], ['cantiere', ...G.cantiere], ['tappe', ...G.tappe], ['plancia', 'La plancia', [eq]],
   ] : p.ruolo === 'admin' ? [
-    ['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], ['domande', 'Le domande', 'Quelle salite fino a voi'], eq, ['persone', 'Le persone', 'Chi ha un ruolo']]],
+    ['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], ['istanze', 'Istanze e iscritti', 'Quante istanze, dove servono'], ['domande', 'Le domande', 'Quelle salite fino a voi'], eq, ['persone', 'Le persone', 'Chi ha un ruolo']]],
     ['cantiere', ...corsi(['scheda', 'corso', 'capi', 'budget'])], ['isola', ...G.isola], ['rotta', ...G.rotta], ['tappe', ...G.tappe],
   ] : p.ruolo === 'ambito' ? [
-    ['plancia', 'La plancia', [['cruscotto', 'Il tuo contesto', 'I corsi, le consegne da leggere'], ['domande', 'Le domande', 'Dei Maestri del tuo contesto'], eq]],
+    ['plancia', 'La plancia', [['cruscotto', 'Il tuo contesto', 'I corsi, le consegne da leggere'], ['istanze', 'Istanze e iscritti', 'Le istanze del tuo contesto'], ['domande', 'Le domande', 'Dei Maestri del tuo contesto'], eq]],
     ['cantiere', ...corsi(['scheda', 'corso', 'capi', 'budget'])], ['isola', ...G.isola], ['rotta', ...rt(['ambiti', 'vademecum', 'po'])], ['tappe', ...G.tappe],
   ] : [
-    ['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], eq, ['persone', 'Le persone', 'Chi ha un ruolo']]],
+    ['plancia', 'La plancia', [['cruscotto', 'Il cruscotto', "Come va l'arcipelago"], ['istanze', 'Istanze e iscritti', 'Quante istanze, dove servono'], eq, ['persone', 'Le persone', 'Chi ha un ruolo']]],
     ['cantiere', ...corsi(['scheda', 'corso', 'budget'])], ['isola', ...G.isola], ['rotta', ...rt(['ambiti', 'vademecum'])], ['tappe', ...G.tappe],
   ];
   const links = groups;
@@ -577,6 +578,7 @@ async function render(soft) {
   try {
     if (route === 'isola' || route === 'passaporto') { if (!S.sel) S.sel = myCourse() || 'ER1'; await Promise.all([route === 'passaporto' && myCourse() ? derivaTimbri() : Promise.resolve(), route === 'isola' && myCourse() && S.schedaCorso !== myCourse() ? loadScheda(myCourse()) : Promise.resolve(), NUM.load()]); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${viewIsola(route === 'passaporto' ? 'passaporto' : 'mappa')}</div>`; }
     else if (route === 'numeri') { await NUM.load(); main.innerHTML = `<div style="display:flex;flex-direction:column;gap:26px">${await gb('numeri')}${NUM.home(myCourse(), ruolo(), S.profilo.ambito)}</div>`; NUM.animate(main); }
+    else if (route === 'istanze' && ruolo() !== 'maestro') { main.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">${await gb('istanze')}${await NUM.istanze(ruolo() === 'admin', ruolo() === 'ambito' ? S.profilo.ambito : null)}</div>`; NUM.animate(main); }
     else if (route === 'scheda') {
       const qc = new URLSearchParams(location.hash.split('?')[1] || '').get('c'); const qok = qc && S.arc.some((x) => x.codice === qc) ? qc : null;
       const want = qok || myCourse() || S.schedaCorso || (ruolo() === 'ambito' ? S.arc.find((c) => c.ambito === S.profilo.ambito)?.codice : S.arc[0]?.codice);
@@ -693,6 +695,12 @@ document.addEventListener('input', (e) => {
   refreshScheda(); saveScheda({ [f]: e.target.value });
 });
 document.addEventListener('change', async (e) => {
+  if (e.target.dataset?.isc !== undefined) {
+    const c = e.target.dataset.isc; const raw = e.target.value.trim(); const v = raw === '' ? null : Number(raw);
+    if (v !== null && (!Number.isFinite(v) || v < 0)) { toast('Scrivi un numero di ragazzi.'); return; }
+    const { error } = await sb.rpc('corso_imposta_iscritti', { p_corso: c, p_iscritti: v }); if (error) { toast('Errore: ' + error.message); return; }
+    S.arc = (await sb.rpc('arcipelago')).data || S.arc; toast(v === null ? `${c}: tornato all'equa distribuzione.` : `${c}: ${v} ragazzi iscritti. Tutto ricalcolato.`); await render(true); return;
+  }
   if (e.target.id === 'po-sel') { if (e.target.value) { S.poBrowse = e.target.value; await render(); } return; }
   if (e.target.id === 'czsel') { S.czCode = e.target.value; await render(); return; }
   if (e.target.id === 'istsel') { const r = await sb.rpc('corso_imposta_istanze', { p_corso: S.czCode, p_istanze: +e.target.value }); if (r.error) toast('Errore: ' + r.error.message); else { const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; } await render(); return; }
@@ -765,6 +773,12 @@ document.addEventListener('click', async (e) => {
     S.arc = (await sb.rpc('arcipelago')).data || S.arc;
     toast(tipo === 'odp' ? 'Segnata: la prova alle OdP è fatta.' : 'Consegnato! Il tuo Responsabile di Contesto riceve una mail.');
     await render(true); return;
+  }
+  if (a === 'istdelta') {
+    const c = b.dataset.c; const cur = (await sb.from('corsi').select('istanze').eq('codice', c).single()).data?.istanze; if (!cur) return;
+    const n = b.dataset.set ? +b.dataset.set : cur + +b.dataset.d; b.disabled = true;
+    const { error } = await sb.rpc('corso_imposta_istanze', { p_corso: c, p_istanze: n }); if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
+    S.arc = (await sb.rpc('arcipelago')).data || S.arc; toast(`${c}: ${n} ${n === 1 ? 'istanza' : 'istanze'}, ${2 * n} Capi Corso. Budget e numeri ricalcolati.`); await render(true); return;
   }
   if (a === 'esito') {
     const c = b.dataset.c, t = b.dataset.t, e = b.dataset.e; const nota = ($('#en-' + c + '-' + t)?.value || '').trim();

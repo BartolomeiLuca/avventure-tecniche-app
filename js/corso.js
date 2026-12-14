@@ -1,4 +1,4 @@
-import { docxBlob, scarica } from './docx.js?v=202612141049';
+import { docxBlob, scarica } from './docx.js?v=202612141116';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
@@ -304,7 +304,7 @@ export function createCorso({ sb, esc, toast }) {
     const ok = Z.capi.filter((c) => c.stato === 'Ci sta').length;
     return `${selector(scope)}<div><div class="kicker">La squadra</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">Capi Corso di <span class="amber">${esc(b.data?.nome || code)}</span></h1></div>
     <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Ne hai trovati <span id="capiok">${ok}</span> su ${Z.capiTot}</h2><span class="muted" style="font-size:13px;font-weight:700">2 per istanza · un profilo tecnico e uno educativo · si chiude il 31 marzo</span></div>
-    <div class="seg" id="capiseg" style="margin-top:14px"></div>${admin ? `<div class="fld" style="max-width:260px;margin-top:14px"><label for="istsel">Istanze del corso <small>· solo Responsabili AT</small></label><select id="istsel">${[3, 4].map((n) => `<option value="${n}" ${n === b.data?.istanze ? 'selected' : ''}>${n} istanze · ${n * 2} Capi Corso</option>`).join('')}</select></div>` : ''}</section>
+    <div class="seg" id="capiseg" style="margin-top:14px"></div>${admin ? `<div class="fld" style="max-width:260px;margin-top:14px"><label for="istsel">Istanze del corso <small>· solo Responsabili AT</small></label><select id="istsel">${Array.from({ length: 16 }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === b.data?.istanze ? 'selected' : ''}>${n} istanze · ${n * 2} Capi Corso</option>`).join('')}</select></div>` : ''}</section>
     <div class="list" id="capilist" style="gap:12px">${Z.capi.map(capoHtml).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun nome ancora. Aggiungi chi hai in mente anche solo come ipotesi: lo stato dice a che punto sei.</span></div>'}</div>
     <div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addcapo">+ Aggiungi un Capo Corso</button><span class="save czsave"></span></div>`;
   }
