@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612140921';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612140921';
-import { createCorso } from './corso.js?v=202612140921';
-import { createDoc } from './doc.js?v=202612140921';
-import { createPO } from './po.js?v=202612140921';
-import { createBudget } from './budget.js?v=202612140921';
-import { createEquipaggio } from './equipaggio.js?v=202612140921';
-import { createNumeri } from './numeri.js?v=202612140921';
-import { createSpunti } from './spunti.js?v=202612140921';
-import { createDomande } from './domande.js?v=202612140921';
+import { createClient } from './supabase.js?v=202612140935';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612140935';
+import { createCorso } from './corso.js?v=202612140935';
+import { createDoc } from './doc.js?v=202612140935';
+import { createPO } from './po.js?v=202612140935';
+import { createBudget } from './budget.js?v=202612140935';
+import { createEquipaggio } from './equipaggio.js?v=202612140935';
+import { createNumeri } from './numeri.js?v=202612140935';
+import { createSpunti } from './spunti.js?v=202612140935';
+import { createDomande } from './domande.js?v=202612140935';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -128,9 +128,9 @@ function calcPronti(d, mom, mat, q) {
   const pb = (q?.piano_b || []).some((r) => (r.a || '').trim());
   const sc = [];
   if (!mom.length) sc.push('i momenti'); if (!mat.length) sc.push('i materiali'); if (!pb) sc.push('il Piano B'); if (len(q?.sicurezza_rischi) < 10) sc.push('i rischi');
-  const rqs = q?.requisiti || {}; if (len(rqs.scelta?.cosa) < 5 || (rqs.scelta?.esiti || []).filter((x) => len(x) >= 3).length < 2) sc.push('la scelta reale (con almeno 2 esiti)'); if ((rqs.modi || []).length < 2) sc.push('almeno 2 modi di partecipare');
+  const rqs = q?.requisiti || {}; if (len(rqs.scelta?.cosa) < 5 || (rqs.scelta?.esiti || []).filter((x) => len(x) >= 3).length < 2) sc.push('la scelta reale (con almeno 2 esiti)'); if (!rqs.livello) sc.push('quanto guida la pattuglia'); if ((rqs.modi || []).length < 2) sc.push('almeno 2 modi di partecipare');
   const senza = mat.filter((m) => len(m.nome) && !m.da_casa && (m.costo_unitario == null || m.costo_unitario === '')).length;
-  const co = [...sc]; if (senza) co.push(senza === 1 ? 'il costo di 1 materiale' : `il costo di ${senza} materiali`); if (len(q?.benessere_note) < 10) co.push('il benessere'); if (len(rqs.att?.titolo) < 3 || len(rqs.att?.cosa) < 10) co.push('la scheda attività per il Reparto');
+  const co = [...sc]; if (senza) co.push(senza === 1 ? 'il costo di 1 materiale' : `il costo di ${senza} materiali`); if (len(q?.benessere_note) < 10) co.push('il benessere'); { const at = rqs.att || {}; if (len(at.titolo) < 3 || len(at.obiettivi) < 10 || len(at.cosa) < 30 || (at.scaletta || []).filter((x) => len(x.cosa) >= 3 && Number(x.min) > 0).length < 3 || len(at.materiali) < 5 || len(at.utilita) < 10) co.push('la scheda attività per il Reparto (completa)'); }
   return { abstract: crit(d).filter((x) => x[1] === 0).map((x) => x[0].toLowerCase()), scheda: sc, completa: co };
 }
 function approdi(code) {
