@@ -495,3 +495,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
 .infodlg::backdrop{background:#050818b8}
 .infodlg h3{margin:0 0 10px;font-size:18px}
 .infodlg p{margin:0 0 10px;font-size:14.5px;line-height:1.5}
+.infodlg{max-height:84vh;overflow-y:auto}
+.infodlg h4{margin:14px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mint)}
+.infodlg ul{margin:0 0 10px;padding-left:18px;font-size:14.5px;line-height:1.5}
+.infodlg li{margin:0 0 5px}
