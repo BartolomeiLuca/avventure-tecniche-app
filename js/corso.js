@@ -105,14 +105,9 @@ export function createCorso({ sb, esc, toast }) {
     const fld = (k, label, ph) => `<div class="fld"><label>${label}</label><textarea rows="3" ${d} data-k="${k}" placeholder="${ph}">${esc(q[k])}</textarea></div>`;
     const inp = (k, label) => `<div class="fld"><label>${label}</label><input type="text" ${d} data-k="${k}" value="${esc(q[k])}"></div>`;
     const pb = Array.isArray(q.piano_b) ? q.piano_b : [];
-    const PH = { 'Pioggia o maltempo': 'Cosa cambia: dove ci si sposta, quale attività prende il posto. Deve essere praticabile nello stesso slot orario.', 'Caldo eccessivo': 'Cosa fai: ombra, pause, acqua, quali attività si spostano.', 'Ritardo sul programma': 'Cosa tagli o accorci, e chi decide.', 'Materiali mancanti': 'Con cosa li sostituisci.', 'Infortunio': 'Chi interviene, chi prosegue con il gruppo.', 'Gruppo poco coinvolto': 'Come cambi ritmo o proposta.', 'Pochi Capi presenti': 'Cosa si semplifica, chi regge cosa.' };
-    const rowP = (sit) => `<div class="fld pbrow"><label>Se: ${esc(sit.toLowerCase())}</label><textarea rows="2" data-pb="p" data-s="${esc(sit)}" placeholder="${esc(PH[sit] || 'Cosa fai')}">${esc(pb.find((r) => !r.c && r.s === sit)?.a || '')}</textarea></div>`;
-    const cust = pb.filter((r) => r.c);
-    const rowC = (r, j) => `<div class="fld pbrow"><div class="row" style="gap:8px;align-items:center"><input type="text" data-pb="cn" data-j="${j}" value="${esc(r.s)}" placeholder="Altra situazione (es. rientro anticipato)" aria-label="Altra situazione" style="flex:1 1 220px"><button class="x" data-cz="delpb" data-j="${j}" aria-label="Elimina questa situazione">✕</button></div><textarea rows="2" data-pb="ca" data-j="${j}" placeholder="Cosa fai" style="margin-top:6px">${esc(r.a)}</textarea></div>`;
+    const testo = pb.map((r) => (r.a || '').trim()).filter(Boolean).join('\n\n');
     return `<div class="form">
-      <div class="fld"><label>Piano B <small>· per ogni situazione, cosa fai. Compila quelle che contano per il tuo corso.</small></label></div>
-      ${SITUAZIONI.map(rowP).join('')}${cust.map(rowC).join('')}
-      <div><button class="btn alt sm" data-cz="addpb">+ altra situazione</button></div>
+      <div class="fld"><label>Piano B <small>· se il programma non regge, cosa fai</small></label><textarea rows="4" data-pb="p" data-s="Piano B" placeholder="Per esempio: se piove ci spostiamo nel capannone e il gioco diventa… Se fa troppo caldo… Se mancano Capi o materiali…">${esc(testo)}</textarea></div>
       <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza · rischi e come si gestiscono', '')}${fld('benessere_note', 'Benessere · acqua, ombra, pause, bisogni particolari', '')}</div>
 </div>`;
   }
