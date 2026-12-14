@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612141116';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141116';
-import { createCorso } from './corso.js?v=202612141116';
-import { createDoc } from './doc.js?v=202612141116';
-import { createPO } from './po.js?v=202612141116';
-import { createBudget } from './budget.js?v=202612141116';
-import { createEquipaggio } from './equipaggio.js?v=202612141116';
-import { createNumeri } from './numeri.js?v=202612141116';
-import { createSpunti } from './spunti.js?v=202612141116';
-import { createDomande } from './domande.js?v=202612141116';
+import { createClient } from './supabase.js?v=202612141702';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141702';
+import { createCorso } from './corso.js?v=202612141702';
+import { createDoc } from './doc.js?v=202612141702';
+import { createPO } from './po.js?v=202612141702';
+import { createBudget } from './budget.js?v=202612141702';
+import { createEquipaggio } from './equipaggio.js?v=202612141702';
+import { createNumeri } from './numeri.js?v=202612141702';
+import { createSpunti } from './spunti.js?v=202612141702';
+import { createDomande } from './domande.js?v=202612141702';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -160,15 +160,21 @@ async function derivaTimbri() {
 async function schedaBox(code) {
   if (!canWrite(code)) return '';
   try { await derivaTimbri(); } catch (e) { /* si usa lo stato già in memoria */ }
-  const x = approdi(code).find((a) => a.k === 'scheda'); if (!x) return '';
+  const ap = approdi(code); if (!ap.find((a) => a.k === 'abstract')?.on) return '';
+  const x = ['scheda', 'completa', 'odp', 'congelato'].map((k) => ap.find((a) => a.k === k)).find((a) => a && !a.on);
+  if (!x) return '<section class="panel softmint" id="schedabox"><h2 class="h2" style="margin:0 0 6px">Consegne fatte</h2><p class="note" style="margin:0">Hai consegnato tutto: il corso è congelato.</p></section>';
+  const T = {
+    scheda: ['Consegna la Scheda di Corso', 'Quando premi il pulsante, il Responsabile di Contesto e i Responsabili AT ricevono una mail e leggono la scheda. Se serve ti chiedono una revisione, con una nota: la trovi qui. Il pulsante controlla che non manchi nulla.', 'Consegno la Scheda di Corso'],
+    completa: ['Consegna la scheda completa', 'È la Scheda di Corso con in più i costi di tutti i materiali, il benessere e la scheda attività per il Reparto scritta per intero. Il Responsabile di Contesto la legge: Ok oppure una revisione, con una nota.', 'Consegno la scheda completa'],
+    odp: ['Prova alle OdP', 'Dopo aver provato il corso alle OdP (Occasioni di Primavera, 9–11 aprile), premi il pulsante: la prova è segnata come svolta. Non serve nessuna revisione, ma il Responsabile di Contesto riceve una mail.', 'Ho fatto la prova alle OdP'],
+    congelato: ['Congela il corso', 'Quando hai sistemato quello che è emerso dalla prova, premi il pulsante: da quel momento il corso non cambia più. Il Responsabile di Contesto lo conferma.', 'Congelo il corso'],
+  }[x.k];
   const quando = fmt(x.scad);
-  let corpo;
-  if (x.on) corpo = `<p style="margin:0;font-weight:800;color:var(--mint)">Scheda di Corso consegnata ✓ ${x.c?.stato === 'ok' ? '· letta: Ok' : '· in lettura'}</p><p class="note" style="margin:8px 0 0">Il tuo Responsabile di Contesto la legge e risponde: Ok oppure una richiesta di revisione, con una nota. Se serve rivederla, qui compare il pulsante per consegnarla di nuovo.</p>`;
-  else corpo = `${x.rev ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0;margin-bottom:12px"><b>Ti è stata chiesta una revisione.</b> ${esc(x.c?.nota || '')}<div style="font-size:13px;font-weight:600;margin-top:4px">Sistema quello che serve qui sopra, poi consegna di nuovo.</div></div>` : ''}
-    <p class="note" style="margin:0 0 10px">Quando premi il pulsante, il Responsabile di Contesto e i Responsabili AT ricevono una mail e leggono la scheda. Se serve ti chiedono una revisione, con una nota: la trovi qui. Il pulsante controlla che non manchi nulla.</p>
-    ${x.manca.length ? `<p class="note" style="margin:0 0 10px"><b>Ancora da completare:</b> ${esc(x.manca.join(', '))}.</p>` : '<p class="note" style="margin:0 0 10px"><b>Tutto compilato.</b> Puoi consegnare.</p>'}
-    <div class="row" style="align-items:center;gap:14px"><button class="btn" data-act="consegno" data-t="scheda">${x.rev ? 'Consegno di nuovo la Scheda di Corso' : 'Consegno la Scheda di Corso'}</button><span class="note">Scadenza: ${quando}</span></div>`;
-  return `<section class="panel softmint" id="schedabox"><h2 class="h2" style="margin-bottom:8px">Consegna la Scheda di Corso</h2>${corpo}</section>`;
+  const corpo = `${x.rev ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0;margin-bottom:12px"><b>Ti è stata chiesta una revisione.</b> ${esc(x.c?.nota || '')}<div style="font-size:13px;font-weight:600;margin-top:4px">Sistema quello che serve qui sopra, poi consegna di nuovo.</div></div>` : ''}
+    <p class="note" style="margin:0 0 10px">${T[1]}</p>
+    ${x.manca.length ? `<p class="note" style="margin:0 0 10px"><b>Ancora da completare:</b> ${esc(x.manca.join(', '))}.</p>` : '<p class="note" style="margin:0 0 10px"><b>Tutto a posto.</b> Puoi consegnare.</p>'}
+    <div class="row" style="align-items:center;gap:14px"><button class="btn" data-act="consegno" data-t="${x.k}">${x.rev ? T[2].replace(/^(Consegno|Ho fatto|Congelo)/, 'Consegno di nuovo ·') : T[2]}</button><span class="note">Scadenza: ${quando}</span></div>`;
+  return `<section class="panel softmint" id="schedabox"><h2 class="h2" style="margin-bottom:8px">${T[0]}</h2>${corpo}</section>`;
 }
 async function saveScheda(patch, immediate) {
   if (!canWrite(S.schedaCorso)) return;
@@ -764,7 +770,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'consegno' || a === 'timbra') {
     const tipo = b.dataset.t || 'abstract'; const code = myCourse(); if (!code) return;
     b.disabled = true;
-    if (tipo === 'scheda' || tipo === 'completa') { try { await derivaTimbri(); } catch (e) { /* ok */ } const ap = approdi(code).find((q) => q.k === tipo); if (ap && ap.manca.length) { toast('Manca ancora: ' + ap.manca.slice(0, 4).join(', ')); b.disabled = false; await render(true); return; } }
+    if (tipo !== 'abstract') { try { await derivaTimbri(); } catch (e) { /* ok */ } const ap = approdi(code).find((q) => q.k === tipo); if (ap && ap.manca.length) { toast('Manca ancora: ' + ap.manca.slice(0, 4).join(', ')); b.disabled = false; await render(true); return; } }
     if (tipo === 'abstract') { clearTimeout(saveTimer); const sv = await sb.from('schede').update({ dati: S.scheda.dati }).eq('corso', code); if (sv.error) { toast('Errore: ' + sv.error.message); b.disabled = false; return; } }
     const { error } = await sb.rpc('consegna', { p_corso: code, p_tipo: tipo });
     if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
