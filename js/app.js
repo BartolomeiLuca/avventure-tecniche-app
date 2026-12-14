@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612141016';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141016';
-import { createCorso } from './corso.js?v=202612141016';
-import { createDoc } from './doc.js?v=202612141016';
-import { createPO } from './po.js?v=202612141016';
-import { createBudget } from './budget.js?v=202612141016';
-import { createEquipaggio } from './equipaggio.js?v=202612141016';
-import { createNumeri } from './numeri.js?v=202612141016';
-import { createSpunti } from './spunti.js?v=202612141016';
-import { createDomande } from './domande.js?v=202612141016';
+import { createClient } from './supabase.js?v=202612141022';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141022';
+import { createCorso } from './corso.js?v=202612141022';
+import { createDoc } from './doc.js?v=202612141022';
+import { createPO } from './po.js?v=202612141022';
+import { createBudget } from './budget.js?v=202612141022';
+import { createEquipaggio } from './equipaggio.js?v=202612141022';
+import { createNumeri } from './numeri.js?v=202612141022';
+import { createSpunti } from './spunti.js?v=202612141022';
+import { createDomande } from './domande.js?v=202612141022';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -128,7 +128,7 @@ function calcPronti(d, mom, mat, q) {
   const pb = (q?.piano_b || []).some((r) => (r.a || '').trim());
   const sc = [];
   if (!mom.length) sc.push('i momenti'); if (!mat.length) sc.push('i materiali'); if (!pb) sc.push('il Piano B'); if (len(q?.sicurezza_rischi) < 10) sc.push('i rischi');
-  const rqs = q?.requisiti || {}; if (len(rqs.scelta?.cosa) < 5 || (rqs.scelta?.esiti || []).filter((x) => len(x) >= 3).length < 2) sc.push('la scelta reale (con almeno 2 esiti)'); if (!rqs.livello) sc.push('quanto guida la pattuglia'); if ((rqs.modi || []).length < 2) sc.push('almeno 2 modi di partecipare');
+  const rqs = q?.requisiti || {}; if (len(rqs.scelta?.cosa) < 5 || (rqs.scelta?.esiti || []).filter((x) => len(x) >= 3).length < 2) sc.push('la scelta reale (con almeno 2 esiti)'); if (len(rqs.output_concreto) < 20) sc.push('l’output concreto (cosa resta in mano alla pattuglia)'); if (!rqs.livello) sc.push('quanto guida la pattuglia'); if ((rqs.modi || []).length < 2) sc.push('almeno 2 modi di partecipare');
   const senza = mat.filter((m) => len(m.nome) && !m.da_casa && (m.costo_unitario == null || m.costo_unitario === '')).length;
   const co = [...sc]; if (senza) co.push(senza === 1 ? 'il costo di 1 materiale' : `il costo di ${senza} materiali`); if (len(q?.benessere_note) < 10) co.push('il benessere'); { const at = rqs.att || {}; if (len(at.titolo) < 3 || len(at.obiettivi) < 10 || len(at.cosa) < 30 || (at.scaletta || []).filter((x) => len(x.cosa) >= 3 && Number(x.min) > 0).length < 3 || len(at.materiali) < 5 || len(at.utilita) < 10) co.push('la scheda attività per il Reparto (completa)'); }
   return { abstract: crit(d).filter((x) => x[1] === 0).map((x) => x[0].toLowerCase()), scheda: sc, completa: co };
@@ -409,7 +409,7 @@ function viewScheda() {
   <div class="fld"><label>Specialità <small>· fissa, la decide il catalogo</small></label><div class="speclock">${esc(specNome(c))}</div></div>
   <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}">${FH("Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».", "«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».")}</div>
   <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· 2-3 frasi che fanno venire voglia</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span>${FH("È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.", "«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»")}</div>
-  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Deciso adesso, verificabile a fine giornata: si vede, c'è o non c'è. Qualcosa che la pattuglia sa raccontare, mostrare o insegnare ad altri. Non «hanno imparato».", "«Una scaletta di fuoco di bivacco pronta da riusare in Reparto.» · «Un ponte che regge tutta la pattuglia, con la scheda per rifarlo.»")}</div>
+  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.", "«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
   <div class="fld"><label for="f-capacita">6 · Capacità richieste <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>

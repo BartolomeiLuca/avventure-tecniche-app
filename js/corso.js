@@ -1,4 +1,4 @@
-import { docxBlob, scarica } from './docx.js?v=202612141016';
+import { docxBlob, scarica } from './docx.js?v=202612141022';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
@@ -192,7 +192,7 @@ export function createCorso({ sb, esc, toast }) {
     const sez = [['corso', 'Il corso in breve'], ['giornata', 'La giornata'], ['scelta', 'Scelta e partecipazione'], ['materiali', 'Materiali'], ['quadro', 'Piano B, sicurezza e benessere'], ['reparto', 'Scheda attività: la propone la pattuglia al Reparto']];
     const H = (a) => ({ t: 'h1', num: String(sez.findIndex((x) => x[0] === a) + 1).padStart(2, '0'), text: sez.find((x) => x[0] === a)[1], anchor: a });
     B.push(H('corso'));
-    [['Cosa si fa', d.cosa], ['Cosa si porta a casa', d.output], ['Specialità PO', specNome], ['Prova di PO', d.prova], ['Impegno fisico', d.fisico], ['Capacità richieste', d.capacita], ['Etichette', (d.etichette || []).join(' · ')], ['Quale gesto di coraggio rende possibile il corso', d.cornice]].forEach(([l, t]) => B.push({ t: 'lab', label: l, text: v(t) }));
+    [['Cosa si fa', d.cosa], ['Cosa si porta a casa', d.output], ['Output concreto: cosa resta in mano alla pattuglia', rq().output_concreto], ['Specialità PO', specNome], ['Prova di PO', d.prova], ['Impegno fisico', d.fisico], ['Capacità richieste', d.capacita], ['Etichette', (d.etichette || []).join(' · ')], ['Quale gesto di coraggio rende possibile il corso', d.cornice]].forEach(([l, t]) => B.push({ t: 'lab', label: l, text: v(t) }));
     B.push(H('giornata'));
     B.push({ t: 'table', widths: [1700, 4900, 1700, 1338], rows: [['Orario', 'Momento', 'Chi', 'Durata'], ...tableRows(tl).map((x) => [hhmm(x.s) + (x.e ? '–' + hhmm(x.e) : ''), x.label + (x.fixed ? ' (non negoziabile)' : x.auto ? ' (automatico)' : ''), x.chi || '', x.e ? durFmt(x.e - x.s) : ''])] });
     for (const [blk, nome] of BLK) {
@@ -255,7 +255,8 @@ export function createCorso({ sb, esc, toast }) {
       <div class="fld"><label>La scaletta con i tempi</label><span class="note" style="margin:0 0 6px">Passaggio per passaggio, con i minuti. Almeno tre.</span><div class="list" style="gap:8px">${passi}</div><div class="row" style="gap:12px;align-items:center;margin-top:6px"><button class="btn alt sm" data-cz="addpasso">+ un altro passaggio</button><span class="note" style="margin:0">Totale: <b id="attot">${attMin(r)}</b> min</span></div></div>
       ${inp('att.materiali', 'I materiali <small>· cosa serve, quanto, dove si trova</small>', 'Per esempio: legna secca, 3 fiammiferi a testa, un telo. Si trova in Reparto', 3)}
       ${inp('att.utilita', 'Quanto può essere utile al Reparto <small>· e perché</small>', 'Cosa porta al Reparto, quando conviene riproporla, cosa cambia dopo', 3)}</fieldset></section>`;
-    return parte === 'att' ? att : sc;
+    const out = `<section class="panel"><h2 class="h2" style="margin-bottom:2px">Output concreto: cosa resta in mano alla pattuglia ${infoBtn('output')}</h2><p class="note" style="margin:0 0 10px">Non è la frase dell'abstract. Qui scrivi, nero su bianco, l'oggetto o il risultato che la pattuglia porta a casa: deciso prima del campo, verificabile a fine giornata, da raccontare, mostrare o insegnare ad altri. Lo vediamo solo noi.</p><fieldset style="border:0;padding:0;margin:0;min-width:0" ${Z.can ? '' : 'disabled'}>${inp('output_concreto', '<small>Cosa resta in mano alla pattuglia, in una o due frasi</small>', 'Per esempio: una scaletta di fuoco di bivacco scritta dalla pattuglia, con canti e tempi, pronta da riusare in Reparto', 2)}</fieldset></section>`;
+    return parte === 'att' ? att : parte === 'out' ? out : sc;
   }
   function abstractHtml(can) {
     const d = Z.dati || {}; const row = (l, t, f, extra = '') => `<div style="padding:10px 0;border-top:1px solid #ffffff14"><div class="kicker" style="color:var(--muted);font-size:11px">${l} ${extra}</div>${String(t || '').trim() ? `<p style="margin:4px 0 0;font-size:15px">${esc(t)}</p>` : '<p class="note" style="margin:4px 0 0"><b>Non è ancora scritto.</b></p>'}</div>`;
@@ -287,6 +288,7 @@ export function createCorso({ sb, esc, toast }) {
     ${can ? '<span class="save czsave"></span>' : ''}
     ${abstractHtml(can)}
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app. Se un materiale lo portano i ragazzi da casa, spunta la casella: non entra nel budget.</p><fieldset class="mats" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</fieldset>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
+    ${requisitiHtml('out')}
     ${requisitiHtml('sc')}
     <section class="panel"><h2 class="h2" style="margin-bottom:12px">Piano B, sicurezza e benessere</h2><fieldset style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${quadroHtml()}</fieldset></section>
     ${requisitiHtml('att')}
