@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612141022';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141022';
-import { createCorso } from './corso.js?v=202612141022';
-import { createDoc } from './doc.js?v=202612141022';
-import { createPO } from './po.js?v=202612141022';
-import { createBudget } from './budget.js?v=202612141022';
-import { createEquipaggio } from './equipaggio.js?v=202612141022';
-import { createNumeri } from './numeri.js?v=202612141022';
-import { createSpunti } from './spunti.js?v=202612141022';
-import { createDomande } from './domande.js?v=202612141022';
+import { createClient } from './supabase.js?v=202612141034';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141034';
+import { createCorso } from './corso.js?v=202612141034';
+import { createDoc } from './doc.js?v=202612141034';
+import { createPO } from './po.js?v=202612141034';
+import { createBudget } from './budget.js?v=202612141034';
+import { createEquipaggio } from './equipaggio.js?v=202612141034';
+import { createNumeri } from './numeri.js?v=202612141034';
+import { createSpunti } from './spunti.js?v=202612141034';
+import { createDomande } from './domande.js?v=202612141034';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -788,3 +788,15 @@ function keepOb() {
 
 window.addEventListener('hashchange', render);
 boot();
+
+
+/* Tutti i campi di testo si allungano mentre si scrive, senza barra di scorrimento. */
+{
+  const grow = (t) => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+  const growAll = () => document.querySelectorAll('textarea').forEach(grow);
+  let pend = false; const later = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; growAll(); }); };
+  document.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') grow(e.target); });
+  document.addEventListener('toggle', later, true);
+  window.addEventListener('resize', later);
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+}

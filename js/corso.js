@@ -1,4 +1,4 @@
-import { docxBlob, scarica } from './docx.js?v=202612141022';
+import { docxBlob, scarica } from './docx.js?v=202612141034';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
@@ -120,13 +120,13 @@ export function createCorso({ sb, esc, toast }) {
     const q = Z.q || {};
     if (!q.id) return '<p class="note">Non riesco a caricare questa parte: ricarica la pagina.</p>';
     const d = `data-t="corso_quadro" data-id="${q.id}"`;
-    const fld = (k, label, ph) => `<div class="fld"><label>${label}</label><textarea rows="3" ${d} data-k="${k}" placeholder="${ph}">${esc(q[k])}</textarea></div>`;
+    const fld = (k, label, ph) => `<div class="fld"><label>${label}</label><textarea rows="4" ${d} data-k="${k}" placeholder="${ph}">${esc(q[k])}</textarea></div>`;
     const inp = (k, label) => `<div class="fld"><label>${label}</label><input type="text" ${d} data-k="${k}" value="${esc(q[k])}"></div>`;
     const pb = Array.isArray(q.piano_b) ? q.piano_b : [];
     const testo = pb.map((r) => (r.a || '').trim()).filter(Boolean).join('\n\n');
     return `<div class="form">
       <div class="fld"><label>Piano B ${infoBtn('pianob')}</label><textarea rows="4" data-pb="p" data-s="Piano B">${esc(testo)}</textarea></div>
-      <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza ' + infoBtn('sicurezza'), '')}${fld('benessere_note', 'Benessere ' + infoBtn('benessere'), '')}</div>
+      ${fld('sicurezza_rischi', 'Sicurezza ' + infoBtn('sicurezza'), '')}${fld('benessere_note', 'Benessere ' + infoBtn('benessere'), '')}
 </div>`;
   }
   function scalettaHtml(m) {
@@ -143,7 +143,7 @@ export function createCorso({ sb, esc, toast }) {
     const inp = (k, label, type = 'text', extra = '') => `<div class="fld"><label>${label}</label><input type="${type}" data-t="momenti" data-id="${m.id}" data-k="${k}" ${extra} value="${esc(k === 'ora_fissa' ? (m[k] || '').slice(0, 5) : m[k])}"></div>`;
     const somma = sumSc(m) > 0;
     return `<details class="mom" data-mom="${m.id}" ${Z.open.has(m.id) ? 'open' : ''}><summary><span class="n">${i + 1}</span><b data-ttl="${m.id}">${esc(m.titolo)}</b><span class="when" data-when="${m.id}"></span>
-      ${can ? `<span class="mv"><button data-cz="up" data-id="${m.id}" ${Z.mom[i - 1]?.blocco !== m.blocco ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${Z.mom[i + 1]?.blocco !== m.blocco ? 'disabled' : ''} aria-label="Sposta giù">↓</button></span>` : ''}</summary>
+      ${can ? `<span class="mv"><button data-cz="up" data-id="${m.id}" ${Z.mom[i - 1]?.blocco !== m.blocco ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${Z.mom[i + 1]?.blocco !== m.blocco ? 'disabled' : ''} aria-label="Sposta giù">↓</button><button data-cz="delmom" data-id="${m.id}" aria-label="Elimina questo momento" title="Elimina questo momento">✕</button></span>` : ''}</summary>
       <fieldset class="mbody form" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>
       <div class="row" style="gap:12px">${inp('titolo', 'Titolo del momento')}<div class="fld"><label>Quando</label><select data-t="momenti" data-id="${m.id}" data-k="blocco">${opt(BLK, m.blocco)}</select></div>${inp('durata_min', 'Durata (minuti)' + (somma ? ' <small>· somma della scaletta</small>' : ''), 'number', `min="5" step="5" style="max-width:120px" ${somma ? 'readonly' : ''}`)}${inp('ora_fissa', 'Ora fissa <small>· solo se non può slittare</small>', 'time')}${inp('affidato_a', 'Chi lo conduce')}</div>
       ${fld('cosa_si_fa', 'Cosa si fa <small>· in generale</small>', 'In due frasi: cosa fanno i ragazzi in questo momento. Il dettaglio sta nella scaletta qui sotto.', 3)}
