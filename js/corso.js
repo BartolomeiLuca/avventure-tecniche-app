@@ -1,4 +1,4 @@
-import { docxBlob, scarica } from './docx.js?v=202612141702';
+import { docxBlob, scarica } from './docx.js?v=202612141716';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];

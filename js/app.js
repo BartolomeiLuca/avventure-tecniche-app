@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612141702';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141702';
-import { createCorso } from './corso.js?v=202612141702';
-import { createDoc } from './doc.js?v=202612141702';
-import { createPO } from './po.js?v=202612141702';
-import { createBudget } from './budget.js?v=202612141702';
-import { createEquipaggio } from './equipaggio.js?v=202612141702';
-import { createNumeri } from './numeri.js?v=202612141702';
-import { createSpunti } from './spunti.js?v=202612141702';
-import { createDomande } from './domande.js?v=202612141702';
+import { createClient } from './supabase.js?v=202612141716';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141716';
+import { createCorso } from './corso.js?v=202612141716';
+import { createDoc } from './doc.js?v=202612141716';
+import { createPO } from './po.js?v=202612141716';
+import { createBudget } from './budget.js?v=202612141716';
+import { createEquipaggio } from './equipaggio.js?v=202612141716';
+import { createNumeri } from './numeri.js?v=202612141716';
+import { createSpunti } from './spunti.js?v=202612141716';
+import { createDomande } from './domande.js?v=202612141716';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -162,7 +162,7 @@ async function schedaBox(code) {
   try { await derivaTimbri(); } catch (e) { /* si usa lo stato già in memoria */ }
   const ap = approdi(code); if (!ap.find((a) => a.k === 'abstract')?.on) return '';
   const x = ['scheda', 'completa', 'odp', 'congelato'].map((k) => ap.find((a) => a.k === k)).find((a) => a && !a.on);
-  if (!x) return '<section class="panel softmint" id="schedabox"><h2 class="h2" style="margin:0 0 6px">Consegne fatte</h2><p class="note" style="margin:0">Hai consegnato tutto: il corso è congelato.</p></section>';
+  if (!x) { const cg = consOf(code, 'congelato'); const att = cg && cg.stato !== 'ok'; return `<section class="panel softmint" id="schedabox"><h2 class="h2" style="margin:0 0 6px">${att ? 'Corso congelato, in attesa di conferma' : 'Corso congelato e confermato'}</h2><p class="note" style="margin:0">${att ? 'Hai consegnato tutto. Il Responsabile di Contesto deve ancora confermare il congelamento: se serve ti scrive con una nota, la trovi qui.' : 'Hai consegnato tutto e il Responsabile ha confermato: il corso non cambia più.'}</p></section>`; }
   const T = {
     scheda: ['Consegna la Scheda di Corso', 'Quando premi il pulsante, il Responsabile di Contesto e i Responsabili AT ricevono una mail e leggono la scheda. Se serve ti chiedono una revisione, con una nota: la trovi qui. Il pulsante controlla che non manchi nulla.', 'Consegno la Scheda di Corso'],
     completa: ['Consegna la scheda completa', 'È la Scheda di Corso con in più i costi di tutti i materiali, il benessere e la scheda attività per il Reparto scritta per intero. Il Responsabile di Contesto la legge: Ok oppure una revisione, con una nota.', 'Consegno la scheda completa'],
