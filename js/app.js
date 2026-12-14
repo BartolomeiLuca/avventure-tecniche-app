@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612140848';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612140848';
-import { createCorso } from './corso.js?v=202612140848';
-import { createDoc } from './doc.js?v=202612140848';
-import { createPO } from './po.js?v=202612140848';
-import { createBudget } from './budget.js?v=202612140848';
-import { createEquipaggio } from './equipaggio.js?v=202612140848';
-import { createNumeri } from './numeri.js?v=202612140848';
-import { createSpunti } from './spunti.js?v=202612140848';
-import { createDomande } from './domande.js?v=202612140848';
+import { createClient } from './supabase.js?v=202612140901';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612140901';
+import { createCorso } from './corso.js?v=202612140901';
+import { createDoc } from './doc.js?v=202612140901';
+import { createPO } from './po.js?v=202612140901';
+import { createBudget } from './budget.js?v=202612140901';
+import { createEquipaggio } from './equipaggio.js?v=202612140901';
+import { createNumeri } from './numeri.js?v=202612140901';
+import { createSpunti } from './spunti.js?v=202612140901';
+import { createDomande } from './domande.js?v=202612140901';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -406,8 +406,8 @@ function viewScheda() {
   ${SP.bar(['protagonismo', 'brave', 'ruoli', 'output', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i 6 requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
   <div class="fld"><label>Specialità <small>· fissa, la decide il catalogo</small></label><div class="speclock">${esc(specNome(c))}</div></div>
-  <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}">${FH("Il nome del corso come lo leggerà la pattuglia: breve, senza gergo tecnico.")}</div>
-  <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· due frasi, dette a un ragazzo di 13 anni</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span>${FH("Due o tre frasi dal punto di vista della pattuglia: cosa fa, non cosa insegni. Niente gergo tecnico.", "«I Capi Corso arrivano nel sottocampo. La pattuglia sceglie un momento della vita di sottocampo da animare e costruisce scaletta, scene e canti.»")}</div>
+  <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}">${FH("Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».", "«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».")}</div>
+  <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· 2-3 frasi che fanno venire voglia</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span>${FH("È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.", "«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»")}</div>
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase: cosa la pattuglia sa raccontare, mostrare o insegnare a chi non c'era, a fine giornata.", "«Una scaletta di fuoco di bivacco pronta da riusare in Reparto.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
@@ -417,7 +417,7 @@ function viewScheda() {
   <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="consegno" data-t="abstract" id="timbra">Consegno l'abstract</button><span class="save" id="save">${consDone(code, 'abstract') ? 'Abstract già consegnato' : 'Salvata in automatico'}</span></div></div></div>
   <aside class="grow" style="flex:1 1 400px;max-width:520px;display:flex;flex-direction:column;gap:14px"><div><div class="kicker amber" style="color:var(--amber)">Il simulatore</div><span class="note">Così i ragazzi vedranno il tuo corso nell'app delle iscrizioni. Scrivi a sinistra: la carta cambia qui.</span></div>
   <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>DA SAPER FARE</dt><dd id="v-capacita"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
-  <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, riscrivi «Cosa si fa».</div></div></aside></section>`;
+  <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, o non le viene voglia di sceglierlo, riscrivi «Cosa si fa».</div></div></aside></section>`;
 }
 function refreshScheda() {
   const d = S.scheda.dati || {}; const cr = crit(d); const done = cr.filter((x) => x[1] === 2).length;

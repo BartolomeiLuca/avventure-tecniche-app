@@ -5,6 +5,12 @@ const PR0 = 720; const PR1 = 810; /* pausa pranzo: 12:00–13:30, non negoziabil
 const FINE_STD = 990; /* termine 16:30, non negoziabile (Avamposto ed Erranti) */
 const FINE_CRO = 1050; /* Crocevia: si finisce alle 17:30, poi il viaggio di rientro */
 const APERTURA = 10; const CHIUSURA = 10; /* quadrati di apertura e chiusura automatici; la rielaborazione è automatica ma la sua durata la scrive il Maestro */
+const INFO = {
+  pianob: ['Piano B', ['Cosa fai se il programma non regge. Vale per tutto il corso e per tutte le istanze: si scrive una volta sola.', 'Deve essere praticabile nello stesso slot orario. È obbligatorio a Crocevia e richiesto a tutti i corsi. Lo attiva il Responsabile di Contesto.', 'Pensa a: pioggia o maltempo, caldo eccessivo, ritardo sul programma, materiali mancanti, pochi Capi presenti, un gruppo poco coinvolto, un infortunio.']],
+  sicurezza: ['Sicurezza', ['I rischi del tuo corso e come li gestisci: attrezzi, fuoco, acqua, quota, percorsi. Descrivili in concreto.', 'Il Settore Sicurezza li valida e li inserisce nel Piano d\'Emergenza del campo.', 'Il Capo Corso dell\'istanza può fermare il corso in qualsiasi momento in caso di emergenza, e avvisa subito.']],
+  benessere: ['Benessere', ['Come stanno i ragazzi durante la giornata: acqua, ombra, pause, bisogni particolari.', 'Il corso è un Brave Space: ci si mette alla prova e si può anche fallire, ma nessuno viene sminuito, escluso o lasciato solo. Non promettiamo zero disagio: promettiamo che il disagio non diventi danno.', 'Dopo la parte più dura, prevedi una pausa per respirare.']],
+};
+const infoBtn = (k) => `<button type="button" class="ibtn" data-info="${k}" aria-label="Spiegazione: ${INFO[k][0]}">i</button>`;
 const SITUAZIONI = ['Pioggia o maltempo', 'Caldo eccessivo', 'Ritardo sul programma', 'Materiali mancanti', 'Infortunio', 'Gruppo poco coinvolto', 'Pochi Capi presenti'];
 const STATI = [['Da contattare', '#4a5599'], ['Contattato', '#ffc233'], ['Ci sta', '#3de0b5'], ['Non può', '#ff5d4a']];
 
@@ -107,8 +113,8 @@ export function createCorso({ sb, esc, toast }) {
     const pb = Array.isArray(q.piano_b) ? q.piano_b : [];
     const testo = pb.map((r) => (r.a || '').trim()).filter(Boolean).join('\n\n');
     return `<div class="form">
-      <div class="fld"><label>Piano B <small>· se il programma non regge, cosa fai</small></label><textarea rows="4" data-pb="p" data-s="Piano B" placeholder="Per esempio: se piove ci spostiamo nel capannone e il gioco diventa… Se fa troppo caldo… Se mancano Capi o materiali…">${esc(testo)}</textarea></div>
-      <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza · rischi e come si gestiscono', '')}${fld('benessere_note', 'Benessere · acqua, ombra, pause, bisogni particolari', '')}</div>
+      <div class="fld"><label>Piano B ${infoBtn('pianob')}</label><textarea rows="4" data-pb="p" data-s="Piano B">${esc(testo)}</textarea></div>
+      <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza ' + infoBtn('sicurezza'), '')}${fld('benessere_note', 'Benessere ' + infoBtn('benessere'), '')}</div>
 </div>`;
   }
   function scalettaHtml(m) {
@@ -190,7 +196,7 @@ export function createCorso({ sb, esc, toast }) {
     ${can ? '<span class="save czsave"></span>' : ''}
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Capacità richieste</h2><p class="note" style="margin:0 0 10px">Quello che un ragazzo deve già saper fare per partecipare (per esempio saper nuotare). Si scrive nell'abstract, così lo leggono anche i ragazzi e i Capi Reparto.</p>${Z.cap ? `<p style="margin:0 0 8px;font-size:15px">${esc(Z.cap)}</p>` : '<p class="note" style="margin:0 0 8px"><b>Non è ancora scritto.</b> Se non serve niente, scrivi «Nessuna».</p>'}<a href="#/scheda" data-act="gof" data-f="f-capacita" style="color:var(--mint);font-weight:800">${can ? (Z.cap ? 'Modificale nell\'abstract →' : 'Scrivile nell\'abstract →') : 'Vai all\'abstract →'}</a></section>
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app. Se un materiale lo portano i ragazzi da casa, spunta la casella: non entra nel budget.</p><fieldset class="mats" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</fieldset>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
-    <section class="panel"><h2 class="h2" style="margin-bottom:2px">Piano B, sicurezza e benessere</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso e per tutte le istanze, non momento per momento.</p><fieldset style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${quadroHtml()}</fieldset></section>
+    <section class="panel"><h2 class="h2" style="margin-bottom:12px">Piano B, sicurezza e benessere</h2><fieldset style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${quadroHtml()}</fieldset></section>
     <section class="panel"><h2 class="h2" style="margin-bottom:6px">Materiali: i totali per tutto il campo</h2><p class="note" style="margin:0 0 12px">Riutilizzabile = serve una volta per istanza. Monouso, di recupero e il resto si rinnovano ogni giorno (${i.giorni}).</p><div class="totals" id="cztot"></div></section>`;
     return html;
   }
@@ -255,6 +261,13 @@ export function createCorso({ sb, esc, toast }) {
       r[k] = val; patch(tb, id, { [k]: val });
       if (k === 'titolo') { const e2 = document.querySelector(`[data-ttl="${id}"]`); if (e2) e2.textContent = val || 'Senza titolo'; }
       if (tb === 'capi_corso') refreshCapi(); else refreshDerived();
+    });
+    document.addEventListener('click', (e) => {
+      const ib = e.target.closest('[data-info]'); if (!ib) return;
+      const [t, ps] = INFO[ib.dataset.info]; const dlg = document.createElement('dialog'); dlg.className = 'infodlg';
+      dlg.innerHTML = `<h3>${t}</h3>${ps.map((x) => `<p>${esc(x)}</p>`).join('')}<button type="button" class="btn alt sm" autofocus>Ho capito</button>`;
+      dlg.addEventListener('click', (ev) => { if (ev.target === dlg || ev.target.tagName === 'BUTTON') dlg.close(); }); dlg.addEventListener('close', () => dlg.remove());
+      document.body.appendChild(dlg); dlg.showModal();
     });
     document.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-cz]'); if (!b) return;
