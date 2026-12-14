@@ -3,13 +3,15 @@ const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pa
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
 const PR0 = 720; const PR1 = 810; /* pausa pranzo: 12:00–13:30, non negoziabile */
 const FINE_STD = 990; /* termine 16:30, non negoziabile (Avamposto ed Erranti) */
+const FINE_CRO = 1050; /* Crocevia: si finisce alle 17:30, poi il viaggio di rientro */
+const APERTURA = 10; const RIEL = 45; const CHIUSURA = 10; /* blocchi automatici: quadrato di apertura, rielaborazione (30–45', se ne riservano 45), quadrato di chiusura */
 const SITUAZIONI = ['Pioggia o maltempo', 'Caldo eccessivo', 'Ritardo sul programma', 'Materiali mancanti', 'Infortunio', 'Gruppo poco coinvolto', 'Pochi Capi presenti'];
 const STATI = [['Da contattare', '#4a5599'], ['Contattato', '#ffc233'], ['Ci sta', '#3de0b5'], ['Non può', '#ff5d4a']];
 
 export function createCorso({ sb, esc, toast }) {
   const Z = { code: null, info: null, mom: [], mat: [], capi: [], q: null, open: new Set(), timers: {}, pend: {} };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-  const dstart = () => { try { return localStorage.getItem('at_dstart') || '09:00'; } catch { return '09:00'; } };
+  const dstart = () => { const d = Z.info?.ambito === 'Crocevia' ? '10:00' : '09:00'; try { return localStorage.getItem('at_dstart') || d; } catch { return d; } };
   const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   const hhmm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const durFmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`);
@@ -37,29 +39,33 @@ export function createCorso({ sb, esc, toast }) {
   const sumSc = (m) => (m.scaletta || []).reduce((a, r) => a + (Number(r.dur) || 0), 0);
   function syncDur(m) { const t = sumSc(m); if (t > 0 && m.durata_min !== t) { m.durata_min = t; patch('momenti', m.id, { durata_min: t }); } }
   const f1 = (n) => (Math.round(n * 100) / 100).toLocaleString('it-IT');
-  const fineGiorno = () => (Z.info?.ambito === 'Crocevia' ? null : FINE_STD);
+  const fineGiorno = () => (Z.info?.ambito === 'Crocevia' ? FINE_CRO : FINE_STD);
+  const BLK = [['mattino', 'Mattino'], ['pomeriggio', 'Pomeriggio']];
   function timeline() {
-    let t = toMin(dstart()); const out = []; const fine = fineGiorno();
-    for (const m of Z.mom) {
-      const fisso = toMin(m.ora_fissa ? m.ora_fissa.slice(0, 5) : null);
-      let start = fisso ?? t;
-      if (fisso == null && start >= PR0 && start < PR1) start = PR1;
-      const end = start + (m.durata_min || 0);
-      const warn = fisso != null && fisso < t ? "L'ora fissa cade prima della fine del momento precedente"
-        : (start < PR0 && end > PR0) ? 'attraversa la pausa pranzo delle 12:00'
-        : (fine && end > fine) ? 'finisce dopo le 16:30' : '';
-      out.push({ id: m.id, start, end, conflitto: !!warn, warn });
-      t = end;
+    const d0 = toMin(dstart()); const fine = fineGiorno(); const finePom = fine - RIEL - CHIUSURA; const out = [];
+    for (const [blk] of BLK) {
+      let t = blk === 'mattino' ? d0 + APERTURA : PR1;
+      for (const m of Z.mom.filter((x) => x.blocco === blk)) {
+        const fisso = toMin(m.ora_fissa ? m.ora_fissa.slice(0, 5) : null);
+        const start = fisso ?? t; const end = start + (m.durata_min || 0);
+        const warn = fisso != null && fisso < t ? "L'ora fissa cade prima della fine del momento precedente"
+          : (blk === 'mattino' && end > PR0) ? 'finisce dopo le 12:00, quando comincia la pausa pranzo'
+          : (blk === 'pomeriggio' && end > finePom) ? `finisce dopo le ${hhmm(finePom)}, quando comincia la rielaborazione` : '';
+        out.push({ id: m.id, start, end, conflitto: !!warn, warn });
+        t = end;
+      }
     }
     return out;
   }
   function tableHtml(tl) {
-    const fine = fineGiorno();
+    const fine = fineGiorno(); const d0 = toMin(dstart());
     const rows = tl.map((t) => { const m = Z.mom.find((x) => x.id === t.id); return { s: t.start, e: t.end, label: m.titolo || 'Senza titolo', chi: m.affidato_a, warn: t.warn }; });
+    rows.push({ s: d0, e: d0 + APERTURA, label: 'Quadrato di apertura', auto: true });
     rows.push({ s: PR0, e: PR1, label: 'Pausa pranzo', fixed: true });
-    if (fine) rows.push({ s: fine, e: null, label: 'Termine', fixed: true });
+    rows.push({ s: fine - RIEL - CHIUSURA, e: fine - CHIUSURA, label: 'Momento di rielaborazione', auto: true });
+    rows.push({ s: fine - CHIUSURA, e: fine, label: 'Quadrato di chiusura', auto: true });
     rows.sort((x, y) => x.s - y.s);
-    return `<div class="tt">${rows.map((r) => `<b${r.warn ? ' style="color:var(--coral)"' : ''}>${hhmm(r.s)}${r.e ? '–' + hhmm(r.e) : ''}</b><span>${esc(r.label)}${r.fixed ? ' <small class="fix">non negoziabile</small>' : ''}${r.chi ? ` <small>· ${esc(r.chi)}</small>` : ''}${r.warn ? ` <small style="color:var(--coral)">· ${r.warn}</small>` : ''}</span><small>${r.e ? durFmt(r.e - r.s) : ''}</small>`).join('')}</div>`;
+    return `<div class="tt">${rows.map((r) => `<b${r.warn ? ' style="color:var(--coral)"' : ''}>${hhmm(r.s)}${r.e ? '–' + hhmm(r.e) : ''}</b><span>${esc(r.label)}${r.fixed ? ' <small class="fix">non negoziabile</small>' : ''}${r.auto ? ' <small class="fix">automatico</small>' : ''}${r.chi ? ` <small>· ${esc(r.chi)}</small>` : ''}${r.warn ? ` <small style="color:var(--coral)">· ${r.warn}</small>` : ''}</span><small>${r.e ? durFmt(r.e - r.s) : ''}</small>`).join('')}</div>`;
   }
 
   /* ---------- caricamento ---------- */
@@ -75,7 +81,7 @@ export function createCorso({ sb, esc, toast }) {
     if (i.error) throw i.error; if (m.error) throw m.error; if (a.error) throw a.error; if (q.error) throw q.error;
     let quadro = q.data;
     if (!quadro) { const ins = await sb.from('corso_quadro').insert({ corso: code }).select().single(); quadro = ins.data || null; }
-    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b: [] }; Z.cap = (sc && sc.data && sc.data.dati && sc.data.dati.capacita) || '';
+    Z.info = i.data; Z.mom = (m.data || []).map((x) => ({ ...x, blocco: x.blocco === 'pomeriggio' ? 'pomeriggio' : 'mattino', scaletta: (Array.isArray(x.scaletta) ? x.scaletta : []).map((r) => ({ titolo: r.titolo ?? r.fase ?? '', dur: Number(r.dur) || 0, cosa: r.cosa ?? r.testo ?? '' })) })); Z.mom.sort((x, y) => (x.blocco === y.blocco ? x.ordine - y.ordine : x.blocco === 'mattino' ? -1 : 1)); Z.mat = a.data || []; Z.q = quadro || { id: null, piano_b: [] }; Z.cap = (sc && sc.data && sc.data.dati && sc.data.dati.capacita) || '';
   }
 
   /* ---------- il corso ---------- */
@@ -106,9 +112,8 @@ export function createCorso({ sb, esc, toast }) {
       <div class="fld"><label>Piano B <small>· per ogni situazione, cosa fai. Compila quelle che contano per il tuo corso.</small></label></div>
       ${SITUAZIONI.map(rowP).join('')}${cust.map(rowC).join('')}
       <div><button class="btn alt sm" data-cz="addpb">+ altra situazione</button></div>
-      ${inp('piano_b_referente', 'Chi decide il piano B')}
       <div class="row" style="gap:12px">${fld('sicurezza_rischi', 'Sicurezza · rischi e come si gestiscono', '')}${fld('benessere_note', 'Benessere · acqua, ombra, pause, bisogni particolari', '')}</div>
-      <div class="row" style="gap:12px">${inp('sicurezza_referente', 'Referente sicurezza')}${inp('benessere_referente', 'Referente benessere')}</div></div>`;
+</div>`;
   }
   function scalettaHtml(m) {
     const sc = m.scaletta || [];
@@ -124,9 +129,9 @@ export function createCorso({ sb, esc, toast }) {
     const inp = (k, label, type = 'text', extra = '') => `<div class="fld"><label>${label}</label><input type="${type}" data-t="momenti" data-id="${m.id}" data-k="${k}" ${extra} value="${esc(k === 'ora_fissa' ? (m[k] || '').slice(0, 5) : m[k])}"></div>`;
     const somma = sumSc(m) > 0;
     return `<details class="mom" data-mom="${m.id}" ${Z.open.has(m.id) ? 'open' : ''}><summary><span class="n">${i + 1}</span><b data-ttl="${m.id}">${esc(m.titolo)}</b><span class="when" data-when="${m.id}"></span>
-      ${can ? `<span class="mv"><button data-cz="up" data-id="${m.id}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${i === Z.mom.length - 1 ? 'disabled' : ''} aria-label="Sposta giù">↓</button></span>` : ''}</summary>
+      ${can ? `<span class="mv"><button data-cz="up" data-id="${m.id}" ${Z.mom[i - 1]?.blocco !== m.blocco ? 'disabled' : ''} aria-label="Sposta su">↑</button><button data-cz="down" data-id="${m.id}" ${Z.mom[i + 1]?.blocco !== m.blocco ? 'disabled' : ''} aria-label="Sposta giù">↓</button></span>` : ''}</summary>
       <fieldset class="mbody form" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>
-      <div class="row" style="gap:12px">${inp('titolo', 'Titolo del momento')}${inp('durata_min', 'Durata (minuti)' + (somma ? ' <small>· somma della scaletta</small>' : ''), 'number', `min="5" step="5" style="max-width:120px" ${somma ? 'readonly' : ''}`)}${inp('ora_fissa', 'Ora fissa <small>· solo se non può slittare</small>', 'time')}${inp('affidato_a', 'Chi lo conduce')}</div>
+      <div class="row" style="gap:12px">${inp('titolo', 'Titolo del momento')}<div class="fld"><label>Quando</label><select data-t="momenti" data-id="${m.id}" data-k="blocco">${opt(BLK, m.blocco)}</select></div>${inp('durata_min', 'Durata (minuti)' + (somma ? ' <small>· somma della scaletta</small>' : ''), 'number', `min="5" step="5" style="max-width:120px" ${somma ? 'readonly' : ''}`)}${inp('ora_fissa', 'Ora fissa <small>· solo se non può slittare</small>', 'time')}${inp('affidato_a', 'Chi lo conduce')}</div>
       ${fld('cosa_si_fa', 'Cosa si fa <small>· in generale</small>', 'In due frasi: cosa fanno i ragazzi in questo momento. Il dettaglio sta nella scaletta qui sotto.', 3)}
       ${scalettaHtml(m)}
       ${can ? `<div><button class="btn alt sm" data-cz="delmom" data-id="${m.id}" style="color:var(--coral)">Elimina questo momento</button></div>` : ''}</fieldset></details>`;
@@ -157,13 +162,18 @@ export function createCorso({ sb, esc, toast }) {
   const selector = (scope) => (scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === Z.code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '');
 
   const TT = {
-    Crocevia: [['09:00', 'Viaggio di andata', '60 min'], ['10:00', 'Attività del mattino', '2 h'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '4 h'], ['17:30', 'Viaggio di rientro', '60 min']],
-    std: [['09:00', 'Inizio attività del mattino', '3 h'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '3 h'], ['16:30', 'Termine', '', 1]],
+    Crocevia: [['09:00', 'Viaggio di andata', '60 min'], ['10:00', 'Quadrato di apertura', '10 min', 2], ['10:10', 'Attività del mattino', '1 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '3 h 5 min'], ['16:35', 'Momento di rielaborazione', '45 min', 2], ['17:20', 'Quadrato di chiusura', '10 min', 2], ['17:30', 'Viaggio di rientro', '60 min']],
+    std: [['09:00', 'Quadrato di apertura', '10 min', 2], ['09:10', 'Attività del mattino', '2 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '2 h 5 min'], ['15:35', 'Momento di rielaborazione', '45 min', 2], ['16:20', 'Quadrato di chiusura', '10 min', 2], ['16:30', 'Termine', '', 1]],
   };
   function timetable(i) {
     const rows = TT[i.ambito] || TT.std; const nome = i.ambito === 'Crocevia' ? 'Crocevia' : i.ambito === 'Avamposto' ? 'Avamposto' : 'Erranti';
     return `<section class="panel"><h2 class="h2" style="margin-bottom:2px">La giornata tipo · ${nome}</h2><p class="note" style="margin:0">${i.ambito === 'Crocevia' ? 'Gli orari sono orientativi, tranne le 12:00.' : 'Gli orari sono orientativi, tranne le <b>12:00</b> e le <b>16:30</b>.'} Quelli segnati «non negoziabili» non si spostano: i momenti si disegnano dentro questa cornice.</p>
-      <div class="tt">${rows.map(([h, t, d, f]) => `<b>${h}</b><span>${t}${f ? ' <small class="fix">non negoziabile</small>' : ''}</span><small>${d}</small>`).join('')}</div></section>`;
+      <div class="tt">${rows.map(([h, t, d, f]) => `<b>${h}</b><span>${t}${f === 2 ? ' <small class="fix">automatico</small>' : f ? ' <small class="fix">non negoziabile</small>' : ''}</span><small>${d}</small>`).join('')}</div></section>`;
+  }
+  const autoCard = (t, d, n) => `<div class="panel autob"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><b>${t}</b><small class="fix">automatico</small><span class="muted" style="font-size:13px;font-weight:700">${d}</span></div><span class="note" style="margin:0;font-size:13px">${n}</span></div>`;
+  function blocco(k, nome, tl, can) {
+    const mine = Z.mom.map((m, i) => [m, i]).filter(([m]) => m.blocco === k);
+    return `<div class="blk"><h3 class="h2" style="margin:6px 0 2px">${nome}</h3><div class="list" style="gap:12px">${mine.map(([m, i]) => momHtml(m, i, tl, can)).join('') || `<div class="panel"><span class="note" style="font-size:14px">Nessun momento ${k === 'mattino' ? 'al mattino' : 'al pomeriggio'} ancora.</span></div>`}</div>${can ? `<div style="margin-top:10px"><button class="btn alt sm" data-cz="addmom" data-blocco="${k}">+ Aggiungi un momento ${k === 'mattino' ? 'al mattino' : 'al pomeriggio'}</button></div>` : ''}</div>`;
   }
   async function viewCorso(code, scope, can, extra) {
     await loadCorso(code);
@@ -175,8 +185,13 @@ export function createCorso({ sb, esc, toast }) {
     <div class="row" style="gap:18px;align-items:center"><div class="fld"><label for="dstart">Inizio giornata</label><input id="dstart" type="time" value="${dstart()}" style="max-width:120px"></div><div><div class="kicker" style="color:var(--muted)">Durata</div><b class="display" id="czdur" style="font-size:20px"></b></div></div></section>
     ${can ? '' : '<p class="note">Sola lettura: puoi guardare, non modificare.</p>'}
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Il time table del corso</h2><p class="note" style="margin:0">Si compone da solo mentre aggiungi i momenti, dentro gli orari fissi. In rosso quello che non li rispetta.</p><div id="cztable"></div></section>
-    <div class="list" id="czlist" style="gap:12px">${Z.mom.map((m, k) => momHtml(m, k, tl, can)).join('') || '<div class="panel"><span class="note" style="font-size:15px">Nessun momento ancora. Parti da quello di apertura: aggiungilo qui sotto e trascinalo (con le frecce) nell\'ordine giusto.</span></div>'}</div>
-    ${can ? '<div class="row" style="align-items:center;gap:14px"><button class="btn" data-cz="addmom">+ Aggiungi un momento</button><span class="save czsave"></span></div>' : ''}
+    <div id="czlist" style="display:flex;flex-direction:column;gap:12px">
+      ${autoCard('Quadrato di apertura', '10 min', 'Si comincia tutti insieme. È già nel programma: non va scritto.')}
+      ${blocco('mattino', 'Mattino', tl, can)}
+      ${blocco('pomeriggio', 'Pomeriggio', tl, can)}
+      ${autoCard('Momento di rielaborazione', 'da 30 a 45 min', 'Parlano i ragazzi: cosa ho imparato, cosa porto via. L\'adulto ascolta e tiene il tempo. È già nel programma: non va scritto.')}
+      ${autoCard('Quadrato di chiusura', '10 min', 'Si chiude la giornata tutti insieme. È già nel programma: non va scritto.')}</div>
+    ${can ? '<span class="save czsave"></span>' : ''}
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Capacità richieste</h2><p class="note" style="margin:0 0 10px">Quello che un ragazzo deve già saper fare per partecipare (per esempio saper nuotare). Si scrive nell'abstract, così lo leggono anche i ragazzi e i Capi Reparto.</p>${Z.cap ? `<p style="margin:0 0 8px;font-size:15px">${esc(Z.cap)}</p>` : '<p class="note" style="margin:0 0 8px"><b>Non è ancora scritto.</b> Se non serve niente, scrivi «Nessuna».</p>'}<a href="#/scheda" data-act="gof" data-f="f-capacita" style="color:var(--mint);font-weight:800">${can ? (Z.cap ? 'Modificale nell\'abstract →' : 'Scrivile nell\'abstract →') : 'Vai all\'abstract →'}</a></section>
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app. Se un materiale lo portano i ragazzi da casa, spunta la casella: non entra nel budget.</p><fieldset class="mats" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</fieldset>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Piano B, sicurezza e benessere</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso e per tutte le istanze, non momento per momento.</p><fieldset style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${quadroHtml()}</fieldset></section>
@@ -211,7 +226,7 @@ export function createCorso({ sb, esc, toast }) {
 
   /* ---------- eventi ---------- */
   async function reorder(id, dir) {
-    const i = Z.mom.findIndex((m) => m.id === id); const j = i + dir; if (j < 0 || j >= Z.mom.length) return false;
+    const i = Z.mom.findIndex((m) => m.id === id); const j = i + dir; if (j < 0 || j >= Z.mom.length || Z.mom[j].blocco !== Z.mom[i].blocco) return false;
     [Z.mom[i], Z.mom[j]] = [Z.mom[j], Z.mom[i]];
     await Promise.all(Z.mom.map((m, k) => (m.ordine !== k ? (m.ordine = k, sb.from('momenti').update({ ordine: k }).eq('id', m.id)) : null)).filter(Boolean));
     return true;
@@ -237,6 +252,7 @@ export function createCorso({ sb, esc, toast }) {
       if (tb === 'materiali' && k === 'da_casa') { r.da_casa = !!val; patch(tb, id, { da_casa: !!val }); flush().then(() => rerender()); return; }
       if (k === 'costo_unitario') { const n = String(val).trim() === '' ? null : Math.max(0, num(val)); r.costo_unitario = n; patch(tb, id, { costo_unitario: n }); refreshDerived(); return; }
       if (k === 'quantita') { const n = num(val); r.quantita = n > 0 ? n : r.quantita; if (n > 0) patch(tb, id, { quantita: n }); refreshDerived(); return; }
+      if (k === 'blocco') { r.blocco = val; Z.mom.sort((x, y) => (x.blocco === y.blocco ? x.ordine - y.ordine : x.blocco === 'mattino' ? -1 : 1)); Z.open.add(r.id); Promise.all(Z.mom.map((m, n) => { m.ordine = n; return sb.from('momenti').update(n === Z.mom.indexOf(r) ? { ordine: n, blocco: val } : { ordine: n }).eq('id', m.id); })).then(() => rerender()); return; }
       if (k === 'durata_min') { val = Math.max(5, parseInt(val, 10) || 5); }
       if (k === 'ora_fissa') { val = val || null; }
       r[k] = val; patch(tb, id, { [k]: val });
@@ -248,7 +264,7 @@ export function createCorso({ sb, esc, toast }) {
       const a = b.dataset.cz; const id = b.dataset.id;
       try {
         await flush();
-        if (a === 'addmom') { const { data, error } = await sb.from('momenti').insert({ corso: Z.code, ordine: Z.mom.length }).select().single(); if (error) throw error; Z.open.add(data.id); await rerender(); }
+        if (a === 'addmom') { const { data, error } = await sb.from('momenti').insert({ corso: Z.code, ordine: Z.mom.length, blocco: b.dataset.blocco === 'pomeriggio' ? 'pomeriggio' : 'mattino' }).select().single(); if (error) throw error; Z.open.add(data.id); await rerender(); }
         if (a === 'delmom') { if (!confirm('Eliminare questo momento?')) return; await sb.from('materiali').update({ momento_id: null }).eq('momento_id', id); const { error } = await sb.from('momenti').delete().eq('id', id); if (error) throw error; await rerender(); }
         if (a === 'up' || a === 'down') { e.preventDefault(); Z.open.add(id); if (await reorder(id, a === 'up' ? -1 : 1)) await rerender(); }
         if (a === 'addmat') { const { error } = await sb.from('materiali').insert({ corso: Z.code, nome: '', quantita: 1, monouso: true }); if (error) throw error; await rerender(); }

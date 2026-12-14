@@ -5,7 +5,7 @@ const CARDS = [
   { id: 'ruoli', pill: 'Ruoli per annate', gruppo: 'req' },
   { id: 'output', pill: 'Output', gruppo: 'req' },
   { id: 'po', pill: 'Aggancio PO', gruppo: 'req' },
-  { id: 'restituzione', pill: 'Restituzione', gruppo: 'req' },
+  { id: 'restituzione', pill: 'Rielaborazione', gruppo: 'req' },
   { id: 'costruire', pill: 'Costruire un’attività', gruppo: 'mestiere' },
   { id: 'tecnica', pill: 'Perché la tecnica educa', gruppo: 'mestiere' },
   { id: 'postura', pill: 'Postura del capo', gruppo: 'mestiere' },
