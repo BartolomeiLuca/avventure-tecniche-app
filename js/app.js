@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612140953';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612140953';
-import { createCorso } from './corso.js?v=202612140953';
-import { createDoc } from './doc.js?v=202612140953';
-import { createPO } from './po.js?v=202612140953';
-import { createBudget } from './budget.js?v=202612140953';
-import { createEquipaggio } from './equipaggio.js?v=202612140953';
-import { createNumeri } from './numeri.js?v=202612140953';
-import { createSpunti } from './spunti.js?v=202612140953';
-import { createDomande } from './domande.js?v=202612140953';
+import { createClient } from './supabase.js?v=202612141004';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141004';
+import { createCorso } from './corso.js?v=202612141004';
+import { createDoc } from './doc.js?v=202612141004';
+import { createPO } from './po.js?v=202612141004';
+import { createBudget } from './budget.js?v=202612141004';
+import { createEquipaggio } from './equipaggio.js?v=202612141004';
+import { createNumeri } from './numeri.js?v=202612141004';
+import { createSpunti } from './spunti.js?v=202612141004';
+import { createDomande } from './domande.js?v=202612141004';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -409,7 +409,7 @@ function viewScheda() {
   <div class="fld"><label>Specialità <small>· fissa, la decide il catalogo</small></label><div class="speclock">${esc(specNome(c))}</div></div>
   <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}">${FH("Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».", "«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».")}</div>
   <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· 2-3 frasi che fanno venire voglia</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span>${FH("È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.", "«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»")}</div>
-  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase: cosa la pattuglia sa raccontare, mostrare o insegnare a chi non c'era, a fine giornata.", "«Una scaletta di fuoco di bivacco pronta da riusare in Reparto.»")}</div>
+  <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small> ${SP.mini('output')}</label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Deciso adesso, verificabile a fine giornata: si vede, c'è o non c'è. Qualcosa che la pattuglia sa raccontare, mostrare o insegnare ad altri. Non «hanno imparato».", "«Una scaletta di fuoco di bivacco pronta da riusare in Reparto.» · «Un ponte che regge tutta la pattuglia, con la scheda per rifarlo.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
   <div class="fld"><label for="f-capacita">6 · Capacità richieste <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
