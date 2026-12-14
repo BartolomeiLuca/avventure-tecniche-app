@@ -1,4 +1,4 @@
-import { docxBlob, scarica } from './docx.js?v=202612140910';
+import { docxBlob, scarica } from './docx.js?v=202612140921';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
@@ -9,6 +9,9 @@ const APERTURA = 10; const CHIUSURA = 10; /* quadrati di apertura e chiusura aut
 const INFO = {
   pianob: ['Piano B', ['Cosa fai se il programma non regge. Vale per tutto il corso e per tutte le istanze: si scrive una volta sola.', 'Deve essere praticabile nello stesso slot orario. È obbligatorio a Crocevia e richiesto a tutti i corsi. Lo attiva il Responsabile di Contesto.', 'Pensa a: pioggia o maltempo, caldo eccessivo, ritardo sul programma, materiali mancanti, pochi Capi presenti, un gruppo poco coinvolto, un infortunio.']],
   sicurezza: ['Sicurezza', ['I rischi del tuo corso e come li gestisci: attrezzi, fuoco, acqua, quota, percorsi. Descrivili in concreto.', 'Il Settore Sicurezza li valida e li inserisce nel Piano d\'Emergenza del campo.', 'Il Capo Corso dell\'istanza può fermare il corso in qualsiasi momento in caso di emergenza, e avvisa subito.']],
+  scelta: ['Il momento di scelta reale', ['È un momento in cui la pattuglia decide davvero, e la sua scelta cambia come va la giornata.', 'Il test: se la pattuglia scegliesse il contrario, la giornata andrebbe diversamente? Se no, non è ancora una scelta reale.', 'Non vale: un voto con la scelta già fatta, opzioni costruite per portarli dove vuoi tu, un parere chiesto e poi ignorato. Offri 2–4 alternative che accetteresti davvero tutte.']],
+  partecip: ['Modi di partecipare', ['Ogni ragazzo deve poter dare il suo contributo con dignità, anche chi parla poco o non è il più bravo con la tecnica.', 'Scegli almeno due modi tra: fare, parlare, costruire, dimostrare, documentare. Poi scrivi dove, nella giornata, ognuno trova il suo spazio.']],
+  attivita: ['Scheda attività per il Reparto', ['Al rientro ogni pattuglia propone al Reparto un\'attività su quello che ha imparato. Questa è la scheda che le consegni.', 'La domanda guida di ogni corso: cosa porterò nel mio Reparto tra un mese grazie a questo corso? Rispondici in modo che un Capo Reparto possa farla senza averti incontrato.']],
   benessere: ['Benessere', ['Come stanno i ragazzi durante la giornata: acqua, ombra, pause, bisogni particolari.', 'Il corso è un Brave Space: ci si mette alla prova e si può anche fallire, ma nessuno viene sminuito, escluso o lasciato solo. Non promettiamo zero disagio: promettiamo che il disagio non diventi danno.', 'Dopo la parte più dura, prevedi una pausa per respirare.']],
 };
 const infoBtn = (k) => `<button type="button" class="ibtn" data-info="${k}" aria-label="Spiegazione: ${INFO[k][0]}">i</button>`;
@@ -177,31 +180,57 @@ export function createCorso({ sb, esc, toast }) {
     return `<section class="panel"><h2 class="h2" style="margin-bottom:2px">La giornata tipo · ${nome}</h2><p class="note" style="margin:0">${i.ambito === 'Crocevia' ? 'Gli orari sono orientativi, tranne le 12:00.' : 'Gli orari sono orientativi, tranne le <b>12:00</b> e le <b>16:30</b>.'} Quelli segnati «non negoziabili» non si spostano: i momenti si disegnano dentro questa cornice.</p>
       <div class="tt">${rows.map(([h, t, d, f]) => `<b>${h}</b><span>${t}${f === 2 ? ' <small class="fix">automatico</small>' : f ? ' <small class="fix">non negoziabile</small>' : ''}</span><small>${d}</small>`).join('')}</div></section>`;
   }
+  const ACC = { Erranti: '12997A', Avamposto: 'B7790A', Crocevia: 'D6402F' };
   async function scaricaScheda(code, specNome) {
-    await loadCorso(code); const d = Z.dati || {}; const i = Z.info; const q = Z.q || {}; const tl = timeline();
-    const v = (x) => (String(x ?? '').trim() || '—');
-    const B = [{ t: 'title', text: v(d.titolo || i.nome) }, { t: 'sub', text: `${code} · ${i.ambito} · ${specNome || ''} · aggiornata il ${new Date().toLocaleDateString('it-IT')}` }];
-    B.push({ t: 'h1', text: 'Il corso in breve' });
-    [['Cosa si fa', d.cosa], ['Cosa si porta a casa', d.output], ['Specialità PO', specNome], ['Prova di PO', d.prova], ['Impegno fisico', d.fisico], ['Capacità richieste', d.capacita], ['Etichette', (d.etichette || []).join(', ')], ['Quale gesto di coraggio rende possibile il corso', d.cornice]].forEach(([l, t]) => B.push({ t: 'lab', label: l + ':', text: v(t) }));
-    B.push({ t: 'h1', text: 'La giornata' });
-    B.push({ t: 'table', widths: [1700, 5200, 1600, 1100], rows: [['Orario', 'Momento', 'Chi', 'Durata'], ...tableRows(tl).map((r) => [hhmm(r.s) + (r.e ? '–' + hhmm(r.e) : ''), r.label + (r.fixed ? ' (non negoziabile)' : r.auto ? ' (automatico)' : ''), r.chi || '', r.e ? durFmt(r.e - r.s) : ''])] });
+    await loadCorso(code); const d = Z.dati || {}; const i = Z.info; const q = Z.q || {}; const tl = timeline(); const r = rq();
+    const v = (x) => (String(x ?? '').trim() || '—'); const titolo = String(d.titolo || i.nome || '').trim();
+    const B = [{ t: 'cover', kicker: `Avventure Tecniche · Campo Nazionale 2027 · ${i.ambito}`, title: titolo || i.nome, sub: `${code} · ${specNome || ''} · aggiornata il ${new Date().toLocaleDateString('it-IT')}` }];
+    const sez = [['corso', 'Il corso in breve'], ['giornata', 'La giornata'], ['scelta', 'Scelta e partecipazione'], ['reparto', 'Scheda attività per il Reparto'], ['materiali', 'Materiali'], ['quadro', 'Piano B, sicurezza e benessere']];
+    B.push({ t: 'index', items: sez.map(([a, t], n) => [String(n + 1).padStart(2, '0'), t, a]) });
+    const H = (a) => ({ t: 'h1', num: String(sez.findIndex((x) => x[0] === a) + 1).padStart(2, '0'), text: sez.find((x) => x[0] === a)[1], anchor: a });
+    B.push(H('corso'));
+    [['Cosa si fa', d.cosa], ['Cosa si porta a casa', d.output], ['Specialità PO', specNome], ['Prova di PO', d.prova], ['Impegno fisico', d.fisico], ['Capacità richieste', d.capacita], ['Etichette', (d.etichette || []).join(' · ')], ['Quale gesto di coraggio rende possibile il corso', d.cornice]].forEach(([l, t]) => B.push({ t: 'lab', label: l, text: v(t) }));
+    B.push(H('giornata'));
+    B.push({ t: 'table', widths: [1700, 4900, 1700, 1338], rows: [['Orario', 'Momento', 'Chi', 'Durata'], ...tableRows(tl).map((x) => [hhmm(x.s) + (x.e ? '–' + hhmm(x.e) : ''), x.label + (x.fixed ? ' (non negoziabile)' : x.auto ? ' (automatico)' : ''), x.chi || '', x.e ? durFmt(x.e - x.s) : ''])] });
     for (const [blk, nome] of BLK) {
       const ms = Z.mom.filter((m) => m.blocco === blk); if (!ms.length) continue;
       B.push({ t: 'h2', text: nome });
       for (const m of ms) {
         const t0 = tl.find((x) => x.id === m.id);
-        B.push({ t: 'lab', label: `${m.titolo || 'Senza titolo'}${t0 ? ` (${hhmm(t0.start)}–${hhmm(t0.end)})` : ''}`, text: [m.cosa_si_fa, m.affidato_a ? `Conduce: ${m.affidato_a}` : ''].filter(Boolean).join(' · ') || '—' });
-        const sc = m.scaletta || []; if (sc.length) { let c = t0 ? t0.start : null; B.push({ t: 'table', widths: [900, 900, 2400, 5400], rows: [['Ora', 'Durata', 'Passo', 'Cosa si fa'], ...sc.map((r) => { const h = c != null ? hhmm(c) : ''; if (c != null) c += Number(r.dur) || 0; return [h, r.dur ? `${r.dur} min` : '', r.titolo, r.cosa]; })] }); }
+        B.push({ t: 'mom', title: m.titolo || 'Senza titolo', when: [t0 ? `${hhmm(t0.start)}–${hhmm(t0.end)}` : '', m.affidato_a ? `conduce ${m.affidato_a}` : ''].filter(Boolean).join(' · '), text: m.cosa_si_fa });
+        const sc = m.scaletta || []; if (sc.length) { let c = t0 ? t0.start : null; B.push({ t: 'table', widths: [900, 1000, 2400, 5338], rows: [['Ora', 'Durata', 'Passo', 'Cosa si fa'], ...sc.map((x) => { const h = c != null ? hhmm(c) : ''; if (c != null) c += Number(x.dur) || 0; return [h, x.dur ? `${x.dur} min` : '', x.titolo, x.cosa]; })] }); }
       }
     }
-    B.push({ t: 'h1', text: 'Materiali (quantità per una istanza)' });
-    if (Z.mat.filter((m) => (m.nome || '').trim()).length) B.push({ t: 'table', widths: [3000, 1100, 1500, 1200, 2800], rows: [['Materiale', 'Quantità', 'Base', 'Costo a pezzo', 'Note'], ...Z.mat.filter((m) => (m.nome || '').trim()).map((m) => [m.nome, String(m.quantita ?? ''), (BASI.find((b) => b[0] === m.base) || [0, ''])[1], m.da_casa ? '—' : (m.costo_unitario != null && m.costo_unitario !== '' ? `${String(m.costo_unitario).replace('.', ',')} €` : ''), [m.da_casa ? 'lo portano i ragazzi da casa' : '', (NATURA.find((n) => n[0] === natura(m)) || [0, ''])[1], m.link || ''].filter(Boolean).join(' · ')])] });
+    B.push(H('scelta'));
+    const esiti = (r.scelta.esiti || []).map((e) => String(e || '').trim()).filter(Boolean);
+    B.push({ t: 'lab', label: 'Dove sceglie la pattuglia', text: v(r.scelta.cosa) });
+    B.push({ t: 'lab', label: 'Cosa cambia, a seconda di cosa sceglie', text: esiti.length ? esiti.map((e, n) => `${n + 1}. ${e}`).join('\n') : '—' });
+    B.push({ t: 'lab', label: 'Come può partecipare ognuno', text: r.modi.length ? r.modi.map((k) => (MODI.find((m) => m[0] === k) || [0, k])[1]).join(' · ') : '—' });
+    B.push({ t: 'lab', label: 'Dove ciascuno trova il suo spazio', text: v(r.modi_dove) });
+    B.push(H('reparto'));
+    B.push({ t: 'lab', label: 'Titolo', text: v(r.att.titolo) }); B.push({ t: 'lab', label: 'Cosa si fa', text: v(r.att.cosa) }); B.push({ t: 'lab', label: 'Quanto dura e cosa serve', text: v(r.att.dura) });
+    B.push(H('materiali'));
+    const mats = Z.mat.filter((m) => (m.nome || '').trim());
+    if (mats.length) B.push({ t: 'table', widths: [2900, 1100, 1500, 1200, 2938], rows: [['Materiale (per una istanza)', 'Quantità', 'Base', 'Costo a pezzo', 'Note'], ...mats.map((m) => [m.nome, String(m.quantita ?? ''), (BASI.find((b) => b[0] === m.base) || [0, ''])[1], m.da_casa ? '—' : (m.costo_unitario != null && m.costo_unitario !== '' ? `${String(m.costo_unitario).replace('.', ',')} €` : ''), [m.da_casa ? 'lo portano i ragazzi da casa' : '', (NATURA.find((n) => n[0] === natura(m)) || [0, ''])[1], m.link || ''].filter(Boolean).join(' · ')])] });
     else B.push({ t: 'p', text: '—' });
-    B.push({ t: 'h1', text: 'Piano B, sicurezza e benessere' });
-    const pb = (Array.isArray(q.piano_b) ? q.piano_b : []).map((r) => (r.a || '').trim()).filter(Boolean).join('\n');
-    [['Piano B', pb], ['Sicurezza', q.sicurezza_rischi], ['Benessere', q.benessere_note]].forEach(([l, t]) => B.push({ t: 'lab', label: l + ':', text: v(t) }));
-    const nome = `Scheda ${code} ${String(d.titolo || i.nome || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim()}`.trim().slice(0, 80);
-    scarica(docxBlob(B), nome + '.docx');
+    B.push(H('quadro'));
+    const pb = (Array.isArray(q.piano_b) ? q.piano_b : []).map((x) => (x.a || '').trim()).filter(Boolean).join('\n');
+    [['Piano B', pb], ['Sicurezza', q.sicurezza_rischi], ['Benessere', q.benessere_note]].forEach(([l, t]) => B.push({ t: 'lab', label: l, text: v(t) }));
+    const nome = `Scheda ${code} ${titolo.replace(/[^\p{L}\p{N} ._-]/gu, '').trim()}`.trim().slice(0, 80);
+    scarica(docxBlob(B, { accent: ACC[i.ambito] || '2F3A7A', footer: `Avventure Tecniche · CN27 · ${code} ${titolo}`.slice(0, 90) }), nome + '.docx');
+  }
+  const MODI = [['fare', 'Fare', 'metterci le mani'], ['parlare', 'Parlare', 'raccontare, spiegare, guidare'], ['costruire', 'Costruire', 'progettare e montare'], ['dimostrare', 'Dimostrare', 'far vedere agli altri come si fa'], ['documentare', 'Documentare', 'foto, disegni, appunti']];
+  const rq = () => { const r = Z.q.requisiti = (Z.q.requisiti && typeof Z.q.requisiti === 'object') ? Z.q.requisiti : {}; r.scelta = r.scelta || { cosa: '', esiti: ['', ''] }; if (!Array.isArray(r.scelta.esiti) || r.scelta.esiti.length < 2) r.scelta.esiti = [...(r.scelta.esiti || []), '', ''].slice(0, Math.max(2, (r.scelta.esiti || []).length)); r.modi = Array.isArray(r.modi) ? r.modi : []; r.att = r.att || {}; return r; };
+  function requisitiHtml() {
+    const q = Z.q || {}; if (!q.id) return ''; const r = rq();
+    const inp = (path, label, ph, rows) => `<div class="fld"><label>${label}</label>${rows ? `<textarea rows="${rows}" data-rq="${path}" placeholder="${esc(ph)}">${esc(path.split('.').reduce((o, k) => o?.[k], r) || '')}</textarea>` : `<input type="text" data-rq="${path}" placeholder="${esc(ph)}" value="${esc(path.split('.').reduce((o, k) => o?.[k], r) || '')}">`}</div>`;
+    const esiti = r.scelta.esiti.map((e, j) => `<div class="row" style="gap:8px;align-items:center"><span class="note" style="margin:0;font-weight:800;min-width:56px">Esito ${j + 1}</span><input type="text" data-rq="scelta.esiti" data-j="${j}" style="flex:1 1 260px" placeholder="${j === 0 ? 'Se sceglie il sentiero lungo: arrivano più tardi, ma incontrano…' : 'Se sceglie la scorciatoia: guadagnano tempo, ma…'}" value="${esc(e)}">${j >= 2 ? `<button class="x" data-cz="delesito" data-j="${j}" aria-label="Togli questo esito">✕</button>` : ''}</div>`).join('');
+    return `<section class="panel"><h2 class="h2" style="margin-bottom:12px">Scelta e partecipazione</h2><fieldset style="border:0;padding:0;margin:0;min-width:0;display:flex;flex-direction:column;gap:14px" ${Z.can ? '' : 'disabled'}>
+      <div class="fld"><label>Dove sceglie la pattuglia ${infoBtn('scelta')}</label>${inp('scelta.cosa', '<small>Su cosa decide, davvero, la pattuglia?</small>', 'Per esempio: quale strada prendere per arrivare al rifugio', 2)}
+      <label style="margin-top:6px"><small>E cosa cambia, a seconda di cosa sceglie? Servono almeno due esiti diversi.</small></label><div class="list" style="gap:8px">${esiti}</div><div><button class="btn alt sm" data-cz="addesito">+ un altro esito</button></div></div>
+      <div class="fld"><label>Come può partecipare ognuno ${infoBtn('partecip')}</label><span class="note" style="margin:0 0 6px">Scegli almeno due modi.</span><div class="row" style="gap:8px">${MODI.map(([k, n, g]) => `<button type="button" class="pillbtn small ${r.modi.includes(k) ? 'on' : ''}" data-cz="modo" data-v="${k}" aria-pressed="${r.modi.includes(k)}" title="${g}">${n} <small style="opacity:.75;font-weight:600">· ${g}</small></button>`).join('')}</div>
+      ${inp('modi_dove', '<small>Dove, nella giornata, ciascuno trova il suo spazio?</small>', 'Per esempio: chi preferisce non parlare disegna la mappa del percorso mentre gli altri la raccontano', 2)}</div>
+      <div class="fld"><label>Scheda attività per il Reparto ${infoBtn('attivita')}</label>${inp('att.titolo', '<small>Titolo dell\'attività</small>', 'Per esempio: La serata dei fuochi del Reparto')}${inp('att.cosa', '<small>Cosa si fa, in due o tre frasi</small>', 'Cosa propone la pattuglia al Reparto, con quali passaggi', 3)}${inp('att.dura', '<small>Quanto dura e cosa serve</small>', 'Per esempio: 1 ora, legna e un telo')}</div></fieldset></section>`;
   }
   const autoCard = (t, d, n) => `<div class="panel autob"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><b>${t}</b><small class="fix">automatico</small><span class="muted" style="font-size:13px;font-weight:700">${d}</span></div><span class="note" style="margin:0;font-size:13px">${n}</span></div>`;
   function blocco(k, nome, tl, can) {
@@ -209,7 +238,7 @@ export function createCorso({ sb, esc, toast }) {
     return `<div class="blk"><h3 class="h2" style="margin:6px 0 2px">${nome}</h3><div class="list" style="gap:12px">${mine.map(([m, i]) => momHtml(m, i, tl, can)).join('') || `<div class="panel"><span class="note" style="font-size:14px">Nessun momento ${k === 'mattino' ? 'al mattino' : 'al pomeriggio'} ancora.</span></div>`}</div>${can ? `<div style="margin-top:10px"><button class="btn alt sm" data-cz="addmom" data-blocco="${k}">+ Aggiungi un momento ${k === 'mattino' ? 'al mattino' : 'al pomeriggio'}</button></div>` : ''}</div>`;
   }
   async function viewCorso(code, scope, can, extra) {
-    await loadCorso(code);
+    await loadCorso(code); Z.can = can;
     const tl = timeline(); const i = Z.info;
     const html = `${selector(scope)}<div><div class="kicker">Il corso vero</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${esc(i.nome)}: <span class="amber">momento per momento</span></h1></div>
     <div><button class="btn" data-act="scaricascheda" data-c="${code}">Scarica la tua scheda</button> <span class="note" style="margin-left:8px">Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell'app.</span></div>
@@ -228,6 +257,7 @@ export function createCorso({ sb, esc, toast }) {
     ${can ? '<span class="save czsave"></span>' : ''}
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Capacità richieste</h2><p class="note" style="margin:0 0 10px">Quello che un ragazzo deve già saper fare per partecipare (per esempio saper nuotare). Si scrive nell'abstract, così lo leggono anche i ragazzi e i Capi Reparto.</p>${Z.cap ? `<p style="margin:0 0 8px;font-size:15px">${esc(Z.cap)}</p>` : '<p class="note" style="margin:0 0 8px"><b>Non è ancora scritto.</b> Se non serve niente, scrivi «Nessuna».</p>'}<a href="#/scheda" data-act="gof" data-f="f-capacita" style="color:var(--mint);font-weight:800">${can ? (Z.cap ? 'Modificale nell\'abstract →' : 'Scrivile nell\'abstract →') : 'Vai all\'abstract →'}</a></section>
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Materiali del corso</h2><p class="note" style="margin:0 0 12px">Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l'app. Se un materiale lo portano i ragazzi da casa, spunta la casella: non entra nel budget.</p><fieldset class="mats" style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${Z.mat.map(matRow).join('') || '<span class="note">Nessun materiale: se non serve niente, va bene così.</span>'}</fieldset>${can ? '<button class="btn alt sm" style="align-self:flex-start;margin-top:10px" data-cz="addmat">+ materiale</button>' : ''}</section>
+    ${requisitiHtml()}
     <section class="panel"><h2 class="h2" style="margin-bottom:12px">Piano B, sicurezza e benessere</h2><fieldset style="border:0;padding:0;margin:0;min-width:0" ${can ? '' : 'disabled'}>${quadroHtml()}</fieldset></section>
     <section class="panel"><h2 class="h2" style="margin-bottom:6px">Materiali: i totali per tutto il campo</h2><p class="note" style="margin:0 0 12px">Riutilizzabile = serve una volta per istanza. Monouso, di recupero e il resto si rinnovano ogni giorno (${i.giorni}).</p><div class="totals" id="cztot"></div></section>`;
     return html;
@@ -270,6 +300,10 @@ export function createCorso({ sb, esc, toast }) {
     document.addEventListener('input', (e) => {
       const t = e.target;
       if (t.id === 'dstart') { try { localStorage.setItem('at_dstart', t.value); } catch { /* ok */ } refreshDerived(); return; }
+      if (t.dataset?.rq) { const r = rq(); const path = t.dataset.rq;
+        if (path === 'scelta.esiti') r.scelta.esiti[+t.dataset.j] = t.value;
+        else { const ks = path.split('.'); let o = r; ks.slice(0, -1).forEach((k) => { o[k] = o[k] || {}; o = o[k]; }); o[ks[ks.length - 1]] = t.value; }
+        patch('corso_quadro', Z.q.id, { requisiti: r }); return; }
       if (t.dataset?.pb) { const pb = Z.q.piano_b = Array.isArray(Z.q.piano_b) ? Z.q.piano_b : []; const kind = t.dataset.pb;
         if (kind === 'p') { let r = pb.find((x) => !x.c && x.s === t.dataset.s); if (!r) { r = { s: t.dataset.s, a: '' }; pb.push(r); } r.a = t.value; }
         else { const r = pb.filter((x) => x.c)[+t.dataset.j]; if (r) r[kind === 'cn' ? 's' : 'a'] = t.value; }
@@ -320,6 +354,9 @@ export function createCorso({ sb, esc, toast }) {
           m.scaletta = A; const body = { scaletta: A }; const t = sumSc(m); if (t > 0) { m.durata_min = t; body.durata_min = t; }
           const { error } = await sb.from('momenti').update(body).eq('id', id); if (error) throw error; Z.open.add(id); await rerender();
         }
+        if (a === 'addesito') { rq().scelta.esiti.push(''); const { error } = await sb.from('corso_quadro').update({ requisiti: Z.q.requisiti }).eq('id', Z.q.id); if (error) throw error; await rerender(); }
+        if (a === 'delesito') { rq().scelta.esiti.splice(+b.dataset.j, 1); const { error } = await sb.from('corso_quadro').update({ requisiti: Z.q.requisiti }).eq('id', Z.q.id); if (error) throw error; await rerender(); }
+        if (a === 'modo') { const r = rq(); const v = b.dataset.v; r.modi = r.modi.includes(v) ? r.modi.filter((x) => x !== v) : [...r.modi, v]; const { error } = await sb.from('corso_quadro').update({ requisiti: r }).eq('id', Z.q.id); if (error) throw error; await rerender(); }
         if (a === 'addpb') { const pb = Z.q.piano_b = Array.isArray(Z.q.piano_b) ? Z.q.piano_b : []; pb.push({ s: '', a: '', c: true }); const { error } = await sb.from('corso_quadro').update({ piano_b: pb }).eq('id', Z.q.id); if (error) throw error; await rerender(); }
         if (a === 'delpb') { const pb = Array.isArray(Z.q.piano_b) ? Z.q.piano_b : []; const cu = pb.filter((x) => x.c); const r = cu[+b.dataset.j]; Z.q.piano_b = pb.filter((x) => x !== r); const { error } = await sb.from('corso_quadro').update({ piano_b: Z.q.piano_b }).eq('id', Z.q.id); if (error) throw error; await rerender(); }
         if (a === 'addcapo') { const { error } = await sb.from('capi_corso').insert({ corso: Z.code }); if (error) throw error; await rerender(); }
