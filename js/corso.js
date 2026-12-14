@@ -4,7 +4,7 @@ const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['
 const PR0 = 720; const PR1 = 810; /* pausa pranzo: 12:00–13:30, non negoziabile */
 const FINE_STD = 990; /* termine 16:30, non negoziabile (Avamposto ed Erranti) */
 const FINE_CRO = 1050; /* Crocevia: si finisce alle 17:30, poi il viaggio di rientro */
-const APERTURA = 10; const RIEL = 45; const CHIUSURA = 10; /* blocchi automatici: quadrato di apertura, rielaborazione (30–45', se ne riservano 45), quadrato di chiusura */
+const APERTURA = 10; const CHIUSURA = 10; /* quadrati di apertura e chiusura automatici; la rielaborazione è automatica ma la sua durata la scrive il Maestro */
 const SITUAZIONI = ['Pioggia o maltempo', 'Caldo eccessivo', 'Ritardo sul programma', 'Materiali mancanti', 'Infortunio', 'Gruppo poco coinvolto', 'Pochi Capi presenti'];
 const STATI = [['Da contattare', '#4a5599'], ['Contattato', '#ffc233'], ['Ci sta', '#3de0b5'], ['Non può', '#ff5d4a']];
 
@@ -39,10 +39,11 @@ export function createCorso({ sb, esc, toast }) {
   const sumSc = (m) => (m.scaletta || []).reduce((a, r) => a + (Number(r.dur) || 0), 0);
   function syncDur(m) { const t = sumSc(m); if (t > 0 && m.durata_min !== t) { m.durata_min = t; patch('momenti', m.id, { durata_min: t }); } }
   const f1 = (n) => (Math.round(n * 100) / 100).toLocaleString('it-IT');
+  const riel = () => Math.max(0, parseInt(Z.q?.rielaborazione_min, 10) || 0);
   const fineGiorno = () => (Z.info?.ambito === 'Crocevia' ? FINE_CRO : FINE_STD);
   const BLK = [['mattino', 'Mattino'], ['pomeriggio', 'Pomeriggio']];
   function timeline() {
-    const d0 = toMin(dstart()); const fine = fineGiorno(); const finePom = fine - RIEL - CHIUSURA; const out = [];
+    const d0 = toMin(dstart()); const fine = fineGiorno(); const finePom = fine - riel() - CHIUSURA; const out = [];
     for (const [blk] of BLK) {
       let t = blk === 'mattino' ? d0 + APERTURA : PR1;
       for (const m of Z.mom.filter((x) => x.blocco === blk)) {
@@ -62,7 +63,7 @@ export function createCorso({ sb, esc, toast }) {
     const rows = tl.map((t) => { const m = Z.mom.find((x) => x.id === t.id); return { s: t.start, e: t.end, label: m.titolo || 'Senza titolo', chi: m.affidato_a, warn: t.warn }; });
     rows.push({ s: d0, e: d0 + APERTURA, label: 'Quadrato di apertura', auto: true });
     rows.push({ s: PR0, e: PR1, label: 'Pausa pranzo', fixed: true });
-    rows.push({ s: fine - RIEL - CHIUSURA, e: fine - CHIUSURA, label: 'Momento di rielaborazione', auto: true });
+    rows.push({ s: fine - riel() - CHIUSURA, e: riel() ? fine - CHIUSURA : null, label: 'Momento di rielaborazione' + (riel() ? '' : ' · durata da scrivere'), auto: true });
     rows.push({ s: fine - CHIUSURA, e: fine, label: 'Quadrato di chiusura', auto: true });
     rows.sort((x, y) => x.s - y.s);
     return `<div class="tt">${rows.map((r) => `<b${r.warn ? ' style="color:var(--coral)"' : ''}>${hhmm(r.s)}${r.e ? '–' + hhmm(r.e) : ''}</b><span>${esc(r.label)}${r.fixed ? ' <small class="fix">non negoziabile</small>' : ''}${r.auto ? ' <small class="fix">automatico</small>' : ''}${r.chi ? ` <small>· ${esc(r.chi)}</small>` : ''}${r.warn ? ` <small style="color:var(--coral)">· ${r.warn}</small>` : ''}</span><small>${r.e ? durFmt(r.e - r.s) : ''}</small>`).join('')}</div>`;
@@ -162,8 +163,8 @@ export function createCorso({ sb, esc, toast }) {
   const selector = (scope) => (scope.length > 1 ? `<div class="fld" style="max-width:360px"><label for="czsel">Corso</label><select id="czsel">${scope.map((c) => `<option value="${c.codice}" ${c.codice === Z.code ? 'selected' : ''}>${c.codice} · ${esc(c.nome)}</option>`).join('')}</select></div>` : '');
 
   const TT = {
-    Crocevia: [['09:00', 'Viaggio di andata', '60 min'], ['10:00', 'Quadrato di apertura', '10 min', 2], ['10:10', 'Attività del mattino', '1 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '3 h 5 min'], ['16:35', 'Momento di rielaborazione', '45 min', 2], ['17:20', 'Quadrato di chiusura', '10 min', 2], ['17:30', 'Viaggio di rientro', '60 min']],
-    std: [['09:00', 'Quadrato di apertura', '10 min', 2], ['09:10', 'Attività del mattino', '2 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '2 h 5 min'], ['15:35', 'Momento di rielaborazione', '45 min', 2], ['16:20', 'Quadrato di chiusura', '10 min', 2], ['16:30', 'Termine', '', 1]],
+    Crocevia: [['09:00', 'Viaggio di andata', '60 min'], ['10:00', 'Quadrato di apertura', '10 min', 2], ['10:10', 'Attività del mattino', '1 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '', 0], ['—', 'Momento di rielaborazione · durata libera', '', 2], ['17:20', 'Quadrato di chiusura', '10 min', 2], ['17:30', 'Viaggio di rientro', '60 min']],
+    std: [['09:00', 'Quadrato di apertura', '10 min', 2], ['09:10', 'Attività del mattino', '2 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '', 0], ['—', 'Momento di rielaborazione · durata libera', '', 2], ['16:20', 'Quadrato di chiusura', '10 min', 2], ['16:30', 'Termine', '', 1]],
   };
   function timetable(i) {
     const rows = TT[i.ambito] || TT.std; const nome = i.ambito === 'Crocevia' ? 'Crocevia' : i.ambito === 'Avamposto' ? 'Avamposto' : 'Erranti';
@@ -189,7 +190,7 @@ export function createCorso({ sb, esc, toast }) {
       ${autoCard('Quadrato di apertura', '10 min', 'Si comincia tutti insieme. È già nel programma: non va scritto.')}
       ${blocco('mattino', 'Mattino', tl, can)}
       ${blocco('pomeriggio', 'Pomeriggio', tl, can)}
-      ${autoCard('Momento di rielaborazione', 'da 30 a 45 min', 'Parlano i ragazzi: cosa ho imparato, cosa porto via. L\'adulto ascolta e tiene il tempo. È già nel programma: non va scritto.')}
+      <div class="panel autob"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center"><b>Momento di rielaborazione</b><small class="fix">automatico</small><label class="note" style="display:flex;align-items:center;gap:6px;margin:0;font-weight:700">Durata <input type="number" min="5" max="180" step="5" inputmode="numeric" data-t="corso_quadro" data-id="${Z.q?.id}" data-k="rielaborazione_min" value="${Z.q?.rielaborazione_min ?? ''}" placeholder="minuti" ${can ? '' : 'disabled'} style="width:90px"></label></div><span class="note" style="margin:0;font-size:13px">Parlano i ragazzi: cosa ho imparato, cosa porto via. L'adulto ascolta e tiene il tempo. Il momento è già nel programma: scrivi solo quanto dura.</span></div>
       ${autoCard('Quadrato di chiusura', '10 min', 'Si chiude la giornata tutti insieme. È già nel programma: non va scritto.')}</div>
     ${can ? '<span class="save czsave"></span>' : ''}
     <section class="panel"><h2 class="h2" style="margin-bottom:2px">Capacità richieste</h2><p class="note" style="margin:0 0 10px">Quello che un ragazzo deve già saper fare per partecipare (per esempio saper nuotare). Si scrive nell'abstract, così lo leggono anche i ragazzi e i Capi Reparto.</p>${Z.cap ? `<p style="margin:0 0 8px;font-size:15px">${esc(Z.cap)}</p>` : '<p class="note" style="margin:0 0 8px"><b>Non è ancora scritto.</b> Se non serve niente, scrivi «Nessuna».</p>'}<a href="#/scheda" data-act="gof" data-f="f-capacita" style="color:var(--mint);font-weight:800">${can ? (Z.cap ? 'Modificale nell\'abstract →' : 'Scrivile nell\'abstract →') : 'Vai all\'abstract →'}</a></section>
@@ -253,6 +254,7 @@ export function createCorso({ sb, esc, toast }) {
       if (k === 'costo_unitario') { const n = String(val).trim() === '' ? null : Math.max(0, num(val)); r.costo_unitario = n; patch(tb, id, { costo_unitario: n }); refreshDerived(); return; }
       if (k === 'quantita') { const n = num(val); r.quantita = n > 0 ? n : r.quantita; if (n > 0) patch(tb, id, { quantita: n }); refreshDerived(); return; }
       if (k === 'blocco') { r.blocco = val; Z.mom.sort((x, y) => (x.blocco === y.blocco ? x.ordine - y.ordine : x.blocco === 'mattino' ? -1 : 1)); Z.open.add(r.id); Promise.all(Z.mom.map((m, n) => { m.ordine = n; return sb.from('momenti').update(n === Z.mom.indexOf(r) ? { ordine: n, blocco: val } : { ordine: n }).eq('id', m.id); })).then(() => rerender()); return; }
+      if (k === 'rielaborazione_min') { const n = parseInt(val, 10); val = Number.isFinite(n) ? Math.min(180, Math.max(5, n)) : null; }
       if (k === 'durata_min') { val = Math.max(5, parseInt(val, 10) || 5); }
       if (k === 'ora_fissa') { val = val || null; }
       r[k] = val; patch(tb, id, { [k]: val });
