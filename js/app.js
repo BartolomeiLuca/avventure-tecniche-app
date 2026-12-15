@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612151125';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151125';
-import { createCorso } from './corso.js?v=202612151125';
-import { createDoc } from './doc.js?v=202612151125';
-import { createPO } from './po.js?v=202612151125';
-import { createBudget } from './budget.js?v=202612151125';
-import { createEquipaggio } from './equipaggio.js?v=202612151125';
-import { createNumeri } from './numeri.js?v=202612151125';
-import { createSpunti } from './spunti.js?v=202612151125';
-import { createDomande } from './domande.js?v=202612151125';
+import { createClient } from './supabase.js?v=202612151242';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151242';
+import { createCorso } from './corso.js?v=202612151242';
+import { createDoc } from './doc.js?v=202612151242';
+import { createPO } from './po.js?v=202612151242';
+import { createBudget } from './budget.js?v=202612151242';
+import { createEquipaggio } from './equipaggio.js?v=202612151242';
+import { createNumeri } from './numeri.js?v=202612151242';
+import { createSpunti } from './spunti.js?v=202612151242';
+import { createDomande } from './domande.js?v=202612151242';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -445,10 +445,10 @@ function secBlock(c, d, chips) {
   const cur = (d.specialita_collegate || []).filter((x) => lista.includes(x));
   return `<div class="fld"><label>Specialità secondarie <small>· da 0 a 2 · la prima conta di più</small></label><div class="row" style="gap:8px;flex-wrap:wrap" id="secondarie">${chips(lista, cur, 'secondaria', 'small')}</div>${FH("Sono le altre specialità di PO che il tuo corso tocca davvero, oltre alla principale. Nel catalogo servono a collegare il tuo corso agli altri: scegline solo se sono vere, metti prima quella che pesa di più. Puoi anche non sceglierne nessuna.")}</div>`;
 }
-const LQP = ['Es. Avete già pagaiato su acqua mossa?', 'Una domanda concreta, a cui si risponde sì o no', 'Una terza domanda, diversa dalle altre due'];
+const LQP = ['La più facile. Es. Avete già pagaiato su una canoa o un kayak?', 'Un po\' più difficile, a cui si risponde sì o no', 'La più difficile, diversa dalle altre due'];
 function lqField(d) {
   const lq = lqOf(d);
-  return `<div class="fld" id="f-lq"><label>8 · Le tre domande del livello <small>· sì o no, per capire a che punto è la pattuglia</small></label>${[0, 1, 2].map((i) => `<input id="f-lq${i}" data-lq="${i}" maxlength="220" value="${esc(lq[i])}" placeholder="${esc(LQP[i])}" aria-label="Domanda del livello ${i + 1}">`).join('')}${FH("Servono ai Capi Reparto per capire con che livello arriva la pattuglia e per formare gruppi che si abbinano bene. Scrivi tre domande concrete su cose che si possono verificare, tutte specifiche del tuo corso, a cui si risponde sì o no. «Sì» vale solo se è vero per la maggior parte della pattuglia. Con 0 o 1 «sì» la pattuglia è a «È la prima volta», con 2 a «Ce la caviamo», con 3 a «Siamo già bravi». Niente domande vaghe sull'atteggiamento.", "per Canoa: «Avete già pagaiato su acqua mossa?», «Sapete recuperare una canoa rovesciata?», «Avete già fatto un'uscita di più ore senza adulti?». Da evitare: «Sapete lavorare in gruppo?»")}</div>`;
+  return `<div class="fld" id="f-lq"><label>8 · Le tre domande del livello <small>· sì o no, per capire a che punto è la pattuglia</small></label>${[0, 1, 2].map((i) => `<input id="f-lq${i}" data-lq="${i}" maxlength="220" value="${esc(lq[i])}" placeholder="${esc(LQP[i])}" aria-label="Domanda del livello ${i + 1}">`).join('')}${FH("Servono ai Capi Reparto per capire con che livello arriva la pattuglia e per formare gruppi che si abbinano bene. Scrivi tre domande concrete su cose che si possono verificare, tutte specifiche del tuo corso, a cui si risponde sì o no. Una sola cosa per domanda (niente «e... e...»), con parole da ragazzo di 12-16 anni. Mettile in scala, dalla più facile alla più difficile: la pattuglia si ferma al primo «no» e i «sì» successivi non contano. «Sì» vale solo se è vero per la maggior parte della pattuglia. Con 0 o 1 «sì» la pattuglia è a «È la prima volta», con 2 a «Ce la caviamo», con 3 a «Siamo già bravi». Niente domande vaghe sull'atteggiamento. Per dire «senza un adulto» puoi variare: in autonomia, senza supervisione, senza supporto, senza accompagnamento.", "per Canoa: «Avete già pagaiato su una canoa o un kayak, almeno una volta?», «Sapete andare dritti in canoa in due, senza ribaltarvi?», «Se la canoa si rovescia, sapete come mettervi in salvo?». Per Fuochismo (Erranti): «Sapete accendere un fuoco in sicurezza con fiammiferi e legna asciutta?», «Sapete costruire almeno due tipi di fuoco diversi, per esempio a capanna e a catasta?», «Sapete accendere un fuoco anche con il vento o con la legna umida?». Da evitare: «Sapete lavorare in gruppo?» e le domande doppie come «Sapete accendere un fuoco e spegnerlo del tutto?»")}</div>`;
 }
 const FH = (testo, esempio) => `<details class="fh"><summary>Come si scrive</summary><div>${testo}${esempio ? ` <em>Esempio: ${esempio}</em>` : ''}</div></details>`;
 
@@ -473,7 +473,7 @@ function viewScheda() {
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.", "«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
-  <div class="fld"><label for="f-capacita">6 · Cosa vi serve per partire <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
+  <div class="fld"><label for="f-capacita">6 · Cosa vi serve per partire <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna». Se non sei sicuro, lascia vuoto.">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna». Se non sai ancora cosa serve, lascia il campo vuoto: nel catalogo non compare niente e se ne parla con gli AT. Quando una capacità vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.", "«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»")}</div>
   <div class="fld"><label>7 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div>${FH("Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata. Spunta per prima l'etichetta che descrive meglio il corso: conta di più della seconda e della terza.")}</div>
   ${lqField(d)}
   <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="consegno" data-t="abstract" id="timbra">Consegno l'abstract</button><span class="save" id="save">${consDone(code, 'abstract') ? 'Abstract già consegnato' : 'Salvata in automatico'}</span></div></div></div>

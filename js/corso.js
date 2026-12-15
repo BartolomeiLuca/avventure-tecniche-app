@@ -1,4 +1,4 @@
-import { docxBlob, scarica } from './docx.js?v=202612151125';
+import { docxBlob, scarica } from './docx.js?v=202612151242';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const etichOrd = (a) => { const l = Array.isArray(a) ? a.filter(Boolean) : []; return l.length ? `Principale: ${l[0]}${l.length > 1 ? ` · Secondarie: ${l.slice(1).join(', ')}` : ''}` : ''; };
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
