@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612151427';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151427';
-import { createCorso } from './corso.js?v=202612151427';
-import { createDoc } from './doc.js?v=202612151427';
-import { createPO } from './po.js?v=202612151427';
-import { createBudget } from './budget.js?v=202612151427';
-import { createEquipaggio } from './equipaggio.js?v=202612151427';
-import { createNumeri } from './numeri.js?v=202612151427';
-import { createSpunti } from './spunti.js?v=202612151427';
-import { createDomande } from './domande.js?v=202612151427';
+import { createClient } from './supabase.js?v=202612151459';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151459';
+import { createCorso } from './corso.js?v=202612151459';
+import { createDoc } from './doc.js?v=202612151459';
+import { createPO } from './po.js?v=202612151459';
+import { createBudget } from './budget.js?v=202612151459';
+import { createEquipaggio } from './equipaggio.js?v=202612151459';
+import { createNumeri } from './numeri.js?v=202612151459';
+import { createSpunti } from './spunti.js?v=202612151459';
+import { createDomande } from './domande.js?v=202612151459';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -326,7 +326,8 @@ function pwField(id, label, autocomplete) {
 }
 const EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.7 18.7 0 0 1 4.1-5.1M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M1 1l22 22"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
-const mailBox = (t, d) => `<div class="mailnote" role="status"><span class="mi" aria-hidden="true">✉</span><div><b>${t}</b><span>${d}</span></div></div>`;
+const MAILHELP = 'La mail arriva da <b>noreply@at27.it</b> e può metterci un paio di minuti. Cercala anche in <b>Spam, Posta indesiderata, Promozioni</b>.';
+const mailBox = (t, d, resend) => `<div class="mailnote" role="status"><span class="mi" aria-hidden="true">✉</span><div><b>${t}</b><span>${d}</span>${resend ? `<span class="mailhelp">${MAILHELP}</span><button type="button" class="mailresend" data-act="resendmail" data-kind="${resend.kind}" data-email="${resend.email.replace(/"/g, '&quot;')}">Non è arrivata? Rimanda la mail</button>` : ''}</div></div>`;
 function viewAuth() {
   const login = S.auth === 'login';
   return `<div class="authwrap"><form class="auth" id="authform"><img src="${LOGO}" alt="Logo CN27 CNGEI · Coraggiosamente">
@@ -713,7 +714,14 @@ document.addEventListener('submit', async (e) => {
     const email = $('#em').value.trim(); const password = $('#pw').value; err.textContent = '';
     const r = S.auth === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password });
     if (r.error) { err.textContent = r.error.message.includes('Invalid login') ? 'Email o password non corrette.' : r.error.message; return; }
-    if (!r.data.session) { err.innerHTML = mailBox('Controlla la tua mail', 'Ti abbiamo scritto: apri il link per confermare l’email, poi torna qui e premi «Entra». Se non la vedi, guarda anche nello spam.'); err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (!r.data.session) {
+      if (S.auth !== 'login' && r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0) {
+        err.innerHTML = mailBox('Questa email è già registrata', 'Non ti mandiamo una nuova mail: premi «Entra» con la tua password. Se non la ricordi, usa «Password dimenticata».');
+      } else {
+        err.innerHTML = mailBox('Controlla la tua mail', 'Ti abbiamo scritto: apri il link per confermare l’email, poi torna qui e premi «Entra».', { kind: 'signup', email });
+      }
+      err.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }
   if (f.id === 'recform') {
     const { error } = await sb.auth.updateUser({ password: $('#pw1').value });
@@ -782,7 +790,15 @@ document.addEventListener('click', async (e) => {
     if (!email) { err.textContent = "Scrivi prima la tua email qui sopra, poi premi di nuovo."; return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
     if (error) { err.textContent = error.message; return; }
-    err.innerHTML = mailBox('Controlla la tua mail', 'Se l’email è registrata, ti arriva il link per scegliere una nuova password. Se non la vedi, guarda anche nello spam.'); err.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    err.innerHTML = mailBox('Controlla la tua mail', 'Se l’email è registrata, ti arriva il link per scegliere una nuova password.', { kind: 'recover', email }); err.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+  if (a === 'resendmail') {
+    const now = Date.now(); if (S.lastResend && now - S.lastResend < 60000) { toast('Aspetta un minuto prima di rimandarla'); return; }
+    S.lastResend = now; b.disabled = true;
+    const email = b.dataset.email;
+    const { error } = b.dataset.kind === 'signup' ? await sb.auth.resend({ type: 'signup', email }) : await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    b.textContent = error ? 'Non sono riuscito a rimandarla: riprova tra poco' : 'Rimandata. Controlla tra un paio di minuti'; setTimeout(() => { b.disabled = false; }, error ? 3000 : 60000);
     return;
   }
   if (a === 'authtab') { S.auth = b.dataset.m; await render(); }

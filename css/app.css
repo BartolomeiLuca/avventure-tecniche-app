@@ -521,3 +521,5 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
 #f-lq input{display:block;width:100%;margin:6px 0}
 
 .mailnote{display:flex;gap:14px;align-items:flex-start;background:var(--mint);color:#0b1026;border-radius:14px;padding:16px 18px;font-size:16px;font-weight:600;line-height:1.4;box-shadow:0 0 0 3px #0b1026,0 0 0 5px var(--mint)}.mailnote .mi{font-size:34px;line-height:1}.mailnote b{display:block;font-size:20px;font-weight:900;margin-bottom:2px}.mailnote span:not(.mi){display:block}
+
+.mailnote .mailhelp{margin-top:8px;font-size:15px;font-weight:600}.mailnote .mailresend{margin-top:10px;min-height:44px;padding:10px 16px;border:2px solid #0b1026;border-radius:10px;background:#fff;color:#0b1026;font:inherit;font-weight:800;cursor:pointer}.mailnote .mailresend:disabled{opacity:.65;cursor:default}
