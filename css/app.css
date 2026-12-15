@@ -112,6 +112,7 @@ h1,h2,h3{margin:0}
 .card h2{font-family:var(--display);font-weight:800;font-size:28px;line-height:1.1;letter-spacing:-.01em}
 .card .tags{display:flex;flex-wrap:wrap;gap:6px}
 .card .tags span{font-size:12px;font-weight:800;padding:5px 11px;border-radius:99px;background:#d6f5ec;color:#0a5a47}
+.card .tags span.main{background:#0a5a47;color:#d6f5ec}
 .card .tags span.dark{background:#0b1026;color:var(--ink)}
 .card p{margin:0;font-size:15px;line-height:1.6;font-weight:500}
 .card dl{margin:0;border-top:1px dashed #b9b4a0;padding-top:15px;display:flex;flex-direction:column;gap:11px}
