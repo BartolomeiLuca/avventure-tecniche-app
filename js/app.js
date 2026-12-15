@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612151323';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151323';
-import { createCorso } from './corso.js?v=202612151323';
-import { createDoc } from './doc.js?v=202612151323';
-import { createPO } from './po.js?v=202612151323';
-import { createBudget } from './budget.js?v=202612151323';
-import { createEquipaggio } from './equipaggio.js?v=202612151323';
-import { createNumeri } from './numeri.js?v=202612151323';
-import { createSpunti } from './spunti.js?v=202612151323';
-import { createDomande } from './domande.js?v=202612151323';
+import { createClient } from './supabase.js?v=202612151452';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151452';
+import { createCorso } from './corso.js?v=202612151452';
+import { createDoc } from './doc.js?v=202612151452';
+import { createPO } from './po.js?v=202612151452';
+import { createBudget } from './budget.js?v=202612151452';
+import { createEquipaggio } from './equipaggio.js?v=202612151452';
+import { createNumeri } from './numeri.js?v=202612151452';
+import { createSpunti } from './spunti.js?v=202612151452';
+import { createDomande } from './domande.js?v=202612151452';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -38,6 +38,7 @@ const CONS = [
   ['odp', 'Prova alle OdP', '2027-04-11'],
   ['congelato', 'Corso congelato', '2027-04-30'],
 ];
+const ODP_DAL = '2027-04-09';
 const CONS_LAB = { abstract: 'Abstract del corso', scheda: 'Prima Scheda di Corso', completa: 'Scheda completa', odp: 'Prova alle OdP', congelato: 'Corso congelato' };
 const LABELS = ['acqua', 'fuoco', 'costruire', 'cura', 'racconto', 'natura', 'squadra', 'fatica', 'impegno per gli altri', 'scoperta'];
 const LEVELS = ['Al molo', 'In rotta', 'In compagnia', 'Al largo', 'Approdati'];
@@ -105,12 +106,13 @@ async function loadScheda(code) {
   S.tutte = ruolo() === 'maestro' ? null : (await sb.from('schede').select('corso,dati')).data || [];
 }
 const myCourse = () => (ruolo() === 'maestro' ? S.profilo.corso : null);
+const dlScheda = (code) => `<div><button class="btn" data-act="scaricascheda" data-c="${code}">${ruolo() === 'maestro' ? 'Scarica la tua scheda' : 'Scarica la scheda'}</button> <span class="note" style="margin-left:8px">${ruolo() === 'maestro' ? 'Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell\'app.' : 'Un file Word con quello che il Maestro ha scritto finora.'}</span></div>`;
 /* scrive solo il Maestro del corso; responsabili e Settore guardano (stessa regola nel database) */
 const canWrite = (code) => ruolo() === 'maestro' && !!code && S.profilo.corso === code;
 function lockMain(main) {
   main.querySelectorAll('input,textarea').forEach((e) => { e.readOnly = true; });
   main.querySelectorAll('select').forEach((e) => { if (e.id !== 'cs' && e.id !== 'czsel' && e.id !== 'istsel') e.disabled = true; });
-  main.querySelectorAll('button').forEach((b) => { if (!b.matches('[data-spk],[data-spk-close]')) b.disabled = true; });
+  main.querySelectorAll('button').forEach((b) => { if (!b.matches('[data-spk],[data-spk-close],[data-act="scaricascheda"],[data-act="riapri"]')) b.disabled = true; });
   if (!main.querySelector('.rolock') && !/Sola lettura/.test(main.textContent)) main.insertAdjacentHTML('afterbegin', '<p class="note rolock" style="margin:0 0 14px"><b>Sola lettura.</b> Puoi guardare, non modificare: lo scrive il Maestro del corso.</p>');
 }
 
@@ -156,7 +158,7 @@ function approdi(code) {
     if (k === 'squadra') return { k, t, scad, on: !!d.timbri?.squadra, auto: true, manca: [] };
     const c = consOf(code, k); let manca = [...(pr[k] || [])];
     if (k === 'completa' && !consDone(code, 'scheda')) manca.unshift('la Scheda di Corso consegnata');
-    if (k === 'odp') manca = consDone(code, 'completa') ? [] : ['la scheda completa consegnata'];
+    if (k === 'odp') { manca = []; if (consOf(code, 'completa')?.stato !== 'ok') manca.push('l’Ok dei Responsabili sulla scheda completa'); if (daysTo(ODP_DAL) > 0) manca.push('la data: si sblocca il 9 aprile 2027'); }
     if (k === 'congelato') { manca = []; if (!consDone(code, 'completa')) manca.push('la scheda completa'); if (!consDone(code, 'odp')) manca.push('la prova alle OdP'); }
     return { k, t, scad, c, on: consDone(code, k), rev: c?.stato === 'revisione', manca };
   });
@@ -183,7 +185,7 @@ async function schedaBox(code) {
   const T = {
     scheda: ['Consegna la Scheda di Corso', 'Quando premi il pulsante, il Responsabile di Contesto e i Responsabili AT ricevono una mail e leggono la scheda. Se serve ti chiedono una revisione, con una nota: la trovi qui. Il pulsante controlla che non manchi nulla.', 'Consegno la Scheda di Corso'],
     completa: ['Consegna la scheda completa', 'È la Scheda di Corso con in più i costi di tutti i materiali, il benessere e la scheda attività per il Reparto scritta per intero. Il Responsabile di Contesto la legge: Ok oppure una revisione, con una nota.', 'Consegno la scheda completa'],
-    odp: ['Prova alle OdP', 'Dopo aver provato il corso alle OdP (Occasioni di Primavera, 9–11 aprile), premi il pulsante: la prova è segnata come svolta. Non serve nessuna revisione, ma il Responsabile di Contesto riceve una mail.', 'Ho fatto la prova alle OdP'],
+    odp: ['Prova alle OdP', 'Si sblocca dal 9 aprile 2027 e solo dopo l’Ok dei Responsabili sulla scheda completa. Dopo aver provato il corso alle OdP (Occasioni di Primavera, 9–11 aprile), premi il pulsante: la prova è segnata come svolta. Non serve nessuna revisione, ma il Responsabile di Contesto riceve una mail.', 'Ho fatto la prova alle OdP'],
     congelato: ['Congela il corso', 'Quando hai sistemato quello che è emerso dalla prova, premi il pulsante: da quel momento il corso non cambia più. Il Responsabile di Contesto lo conferma.', 'Congelo il corso'],
   }[x.k];
   const quando = fmt(x.scad);
@@ -195,7 +197,7 @@ async function schedaBox(code) {
 }
 async function saveScheda(patch, immediate) {
   if (!canWrite(S.schedaCorso)) return;
-  if (S.scheda.stato === 'approvata' && Object.keys(patch || {}).some((k) => k !== 'timbri')) return; /* abstract approvato = congelato */
+  if (['approvata', 'consegnata_app', 'consegnata_retro'].includes(S.scheda.stato) && Object.keys(patch || {}).some((k) => k !== 'timbri')) return; /* approvato = congelato; consegnato = in lettura, non si modifica */
   const d = { ...(S.scheda.dati || {}), ...patch };
   S.scheda.dati = d;
   const hint = $('#save');
@@ -324,6 +326,7 @@ function pwField(id, label, autocomplete) {
 }
 const EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.7 18.7 0 0 1 4.1-5.1M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M1 1l22 22"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const mailBox = (t, d) => `<div class="mailnote" role="status"><span class="mi" aria-hidden="true">✉</span><div><b>${t}</b><span>${d}</span></div></div>`;
 function viewAuth() {
   const login = S.auth === 'login';
   return `<div class="authwrap"><form class="auth" id="authform"><img src="${LOGO}" alt="Logo CN27 CNGEI · Coraggiosamente">
@@ -463,9 +466,10 @@ function viewScheda() {
   const sel = gdl ? `<div class="fld" style="max-width:360px"><label for="cs">Corso</label><select id="cs">${scope.map((x) => `<option value="${x.codice}" ${x.codice === code ? 'selected' : ''}>${x.codice} · ${esc(x.nome)}</option>`).join('')}</select></div>` : '';
   const chips = (arr, cur, act, cls) => arr.map((n) => `<button type="button" class="pillbtn ${cls} ${cur.includes(n) ? 'on' : ''}" data-act="${act}" data-v="${esc(n)}" aria-pressed="${cur.includes(n)}">${esc(n)}</button>`).join('');
   const CONG_HTML = `<div class="panel" style="background:var(--mint);color:#0b1026;border:0"><b>Abstract approvato e congelato.</b> È nel catalogo così com'è e non si cambia più.<div style="font-size:13px;font-weight:600;margin-top:4px">Se serve davvero una correzione, scrivi ai Responsabili AT.</div></div>`;
+  const LETT_HTML = `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><b>Abstract consegnato, in lettura.</b> I Responsabili lo stanno leggendo: finché non rispondono non si modifica.<div style="font-size:13px;font-weight:600;margin-top:4px">Se chiedono una revisione, torna modificabile; se danno l'Ok, si congela.</div></div>`;
   const revA = consOf(code, 'abstract')?.stato === 'revisione' ? consOf(code, 'abstract') : null;
   const revHtml = revA ? `<div class="panel" style="background:var(--amber);color:#0b1026;border:0"><b>Ti è stata chiesta una revisione.</b> ${esc(revA.nota || '')}<div style="font-size:13px;font-weight:600;margin-top:4px">Sistemala e consegna di nuovo.</div></div>` : '';
-  return `${sel}<div><button class="btn" data-act="scaricascheda" data-c="${code}">Scarica la tua scheda</button> <span class="note" style="margin-left:8px">Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell'app.</span></div>${S.scheda.stato === 'approvata' ? CONG_HTML : ''}${revHtml}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
+  return `${sel}<div>${dlScheda(code)}${S.scheda.stato === 'approvata' ? CONG_HTML : S.scheda.stato === 'consegnata_app' || S.scheda.stato === 'consegnata_retro' ? LETT_HTML : ''}${revHtml}<section class="row" style="align-items:flex-start;gap:24px"><div class="grow form" style="flex:1 1 560px">
   <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento abstract</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
   ${SP.bar(['protagonismo', 'brave', 'ruoli', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
@@ -475,7 +479,7 @@ function viewScheda() {
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.", "«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
-  <div class="fld"><label for="f-capacita">6 · Cosa vi serve per partire <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna». Se non sei sicuro, lascia vuoto.">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna». Se non sai ancora cosa serve, lascia il campo vuoto: nel catalogo non compare niente e se ne parla con gli AT. Quando una capacità vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.", "«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»")}</div>
+  <div class="fld"><label for="f-capacita">6 · Cosa vi serve per partire <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Niente». Se non sei sicuro, lascia vuoto.">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna». Se non sai ancora cosa serve, lascia il campo vuoto: nel catalogo non compare niente e se ne parla con gli AT. Quando una capacità vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.", "«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»")}</div>
   <div class="fld"><label>7 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div>${FH("Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata. Spunta per prima l'etichetta che descrive meglio il corso: conta di più della seconda e della terza.")}</div>
   ${lqField(d)}
   <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="consegno" data-t="abstract" id="timbra">Consegno l'abstract</button><span class="save" id="save">${S.scheda.stato === 'approvata' ? 'Abstract approvato e congelato' : consDone(code, 'abstract') ? 'Abstract già consegnato, in lettura dai Responsabili' : 'Salvata in automatico'}</span></div>${S.scheda.stato === 'approvata' ? '' : '<p class="note" style="margin:10px 0 0">Quando i Responsabili lo approvano con un Ok, l\'abstract va nel catalogo e <b>si congela: non si cambia più</b>. Rileggilo bene prima di consegnare.</p>'}</div></div>
@@ -501,7 +505,7 @@ function refreshScheda() {
   document.querySelectorAll('#secondarie .pillbtn').forEach((b) => { const k = (d.specialita_collegate || []).indexOf(b.dataset.v); const on = k >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? `${k + 1} · ${b.dataset.v}` : b.dataset.v; });
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e, i) => `<span${i === 0 ? ' class="main" title="Etichetta principale"' : ''}>${esc(e)}</span>`).join('');
   const tb = $('#timbra'); if (tb) { const gia = consDone(S.schedaCorso, 'abstract'); tb.disabled = !canWrite(S.schedaCorso) || !cr.every((x) => x[1] >= 1) || gia; tb.textContent = gia ? (S.scheda.stato === 'approvata' ? 'Abstract approvato ✓' : 'Abstract consegnato ✓') : consOf(S.schedaCorso, 'abstract') ? 'Consegno di nuovo' : 'Consegno l\'abstract'; }
-  if (S.scheda.stato === 'approvata') { set('save', 'Abstract approvato e congelato'); document.querySelectorAll('.panel.form input, .panel.form textarea, .panel.form select, .panel.form button').forEach((e) => { if (!e.closest('details')) e.disabled = true; }); }
+  if (S.scheda.stato === 'approvata' || S.scheda.stato === 'consegnata_app' || S.scheda.stato === 'consegnata_retro') { set('save', S.scheda.stato === 'approvata' ? 'Abstract approvato e congelato' : 'Abstract in lettura: non si modifica'); document.querySelectorAll('.panel.form input, .panel.form textarea, .panel.form select, .panel.form button').forEach((e) => { if (!e.closest('details')) e.disabled = true; }); }
   document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('#etichette .pillbtn').forEach((b) => { const k = (d.etichette || []).indexOf(b.dataset.v); const on = k >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? `${k + 1} · ${b.dataset.v}` : b.dataset.v; });
 }
@@ -544,7 +548,9 @@ function consegneBox(arc, mine) {
   const card = (c) => { const cc = arc.find((x) => x.codice === c.corso); const link = c.tipo === 'abstract' ? `<a href="#/scheda?c=${c.corso}" style="color:var(--mint);font-weight:800">Apri l'abstract →</a>` : `<a href="#/corso" data-act="vaicorso" data-c="${c.corso}" style="color:var(--mint);font-weight:800">Apri il corso →</a>`;
     return `<div class="item" style="flex-direction:column;align-items:stretch;gap:10px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px"><b>${esc(c.corso)} · ${esc(cc?.nome || '')} — ${CONS_LAB[c.tipo]}</b><small class="muted">consegnata ${eta(c.consegnata_il)}${c.giri > 1 ? ' · giro ' + c.giri : ''}</small></div>${link}
     ${puo && c.tipo === 'abstract' ? '<p class="note" style="margin:0;font-size:13px"><b>Ok</b> = approvato: va nel catalogo e si congela, non si cambia più. <b>Chiedi revisione</b> = torna al Maestro con la tua nota.</p>' : ''}${puo ? `<textarea id="en-${c.corso}-${c.tipo}" rows="2" maxlength="1500" placeholder="Nota per il Maestro (obbligatoria se chiedi una revisione)"></textarea><div class="row" style="gap:8px"><button class="btn sm" data-act="esito" data-c="${c.corso}" data-t="${c.tipo}" data-e="ok">Ok</button><button class="btn alt sm" data-act="esito" data-c="${c.corso}" data-t="${c.tipo}" data-e="revisione">Chiedi revisione</button></div>` : ''}</div>`; };
-  return `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Consegne da leggere</h2><span class="muted" style="font-size:13px;font-weight:700">${daLeggere.length} in attesa${inRev ? ` · ${inRev} in revisione dal Maestro` : ''}</span></div><div class="list" style="margin-top:12px">${daLeggere.length ? daLeggere.map(card).join('') : '<p class="note" style="margin:0">Niente da leggere.</p>'}</div></section>`;
+  const lette = isAdmin() ? tutte.filter((c) => c.stato === 'ok' && c.tipo !== 'odp').sort((x, y) => (x.corso + x.tipo < y.corso + y.tipo ? -1 : 1)) : [];
+  const riapri = lette.length ? `<details class="panel" style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">Riaprire una consegna già approvata (${lette.length})</summary><p class="note" style="margin:10px 0 0">Solo i Responsabili AT. La consegna torna al Maestro come revisione, con la tua nota, e lui riceve una mail. Se riapri un abstract approvato, esce dal catalogo finché non viene riletto.</p><div class="list" style="margin-top:12px">${lette.map((c) => { const cc = arc.find((x) => x.codice === c.corso); return `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px"><b>${esc(c.corso)} · ${esc(cc?.nome || '')} — ${CONS_LAB[c.tipo]}</b><textarea id="ri-${c.corso}-${c.tipo}" rows="2" maxlength="1500" placeholder="Perché la riapri (obbligatorio: il Maestro lo legge)"></textarea><div class="row"><button class="btn alt sm" data-act="riapri" data-c="${c.corso}" data-t="${c.tipo}">Riapri</button></div></div>`; }).join('')}</div></details>` : '';
+  return `<section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2 class="h2">Consegne da leggere</h2><span class="muted" style="font-size:13px;font-weight:700">${daLeggere.length} in attesa${inRev ? ` · ${inRev} in revisione dal Maestro` : ''}</span></div><div class="list" style="margin-top:12px">${daLeggere.length ? daLeggere.map(card).join('') : '<p class="note" style="margin:0">Niente da leggere.</p>'}</div></section>${riapri}`;
 }
 async function viewCruscotto() {
   const sup = ruolo() === 'ambito';
@@ -707,7 +713,7 @@ document.addEventListener('submit', async (e) => {
     const email = $('#em').value.trim(); const password = $('#pw').value; err.textContent = '';
     const r = S.auth === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password });
     if (r.error) { err.textContent = r.error.message.includes('Invalid login') ? 'Email o password non corrette.' : r.error.message; return; }
-    if (!r.data.session) err.textContent = 'Controlla la posta, anche lo spam: apri il link per confermare l\'email, poi entra.';
+    if (!r.data.session) { err.innerHTML = mailBox('Controlla la tua mail', 'Ti abbiamo scritto: apri il link per confermare l’email, poi torna qui e premi «Entra». Se non la vedi, guarda anche nello spam.'); err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
   if (f.id === 'recform') {
     const { error } = await sb.auth.updateUser({ password: $('#pw1').value });
@@ -775,8 +781,8 @@ document.addEventListener('click', async (e) => {
     const email = $('#em').value.trim(); const err = $('#err');
     if (!email) { err.textContent = "Scrivi prima la tua email qui sopra, poi premi di nuovo."; return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    err.style.color = error ? '' : 'var(--mint)';
-    err.textContent = error ? error.message : 'Se l\'email è registrata, ti arriva il link per scegliere una nuova password.';
+    if (error) { err.textContent = error.message; return; }
+    err.innerHTML = mailBox('Controlla la tua mail', 'Se l’email è registrata, ti arriva il link per scegliere una nuova password. Se non la vedi, guarda anche nello spam.'); err.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
   if (a === 'authtab') { S.auth = b.dataset.m; await render(); }
@@ -857,6 +863,16 @@ document.addEventListener('click', async (e) => {
     const { error } = await sb.rpc('consegna_esito', { p_corso: c, p_tipo: t, p_esito: e, p_nota: nota });
     if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
     toast(e === 'ok' ? 'Letta: Ok. Il Maestro riceve una mail.' : 'Revisione richiesta: il Maestro riceve una mail.');
+    S.arc = (await sb.rpc('arcipelago')).data || S.arc; await render(true); return;
+  }
+  if (a === 'riapri') {
+    const c = b.dataset.c, t = b.dataset.t; const nota = ($('#ri-' + c + '-' + t)?.value || '').trim();
+    if (!nota) { toast('Scrivi perché la riapri: il Maestro la legge.'); return; }
+    b.disabled = true;
+    const { error } = await sb.rpc('consegna_riapri', { p_corso: c, p_tipo: t, p_nota: nota });
+    if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
+    toast('Riaperta: ' + c + ' torna al Maestro come revisione. Gli arriva una mail.');
+    S.cons = (await sb.from('consegne').select('*')).data || S.cons;
     S.arc = (await sb.rpc('arcipelago')).data || S.arc; await render(true); return;
   }
   if (a === 'scaricascheda') { try { await CZ.flush?.(); const cc = S.arc.find((x) => x.codice === b.dataset.c); await CZ.scaricaScheda(b.dataset.c, cc ? specNome(cc) : ''); } catch (err) { toast('Non riesco a creare il file: ' + (err.message || err)); } return; }

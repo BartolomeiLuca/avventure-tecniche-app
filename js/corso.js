@@ -1,4 +1,4 @@
-import { docxBlob, scarica } from './docx.js?v=202612151323';
+import { docxBlob, scarica } from './docx.js?v=202612151452';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const etichOrd = (a) => { const l = Array.isArray(a) ? a.filter(Boolean) : []; return l.length ? `Principale: ${l[0]}${l.length > 1 ? ` · Secondarie: ${l.slice(1).join(', ')}` : ''}` : ''; };
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
@@ -273,7 +273,7 @@ export function createCorso({ sb, esc, toast }) {
     await loadCorso(code); Z.can = can;
     const tl = timeline(); const i = Z.info;
     const html = `${selector(scope)}<div><div class="kicker">Il corso vero</div><h1 class="display h1" style="font-size:clamp(30px,4vw,46px);margin-top:10px">${esc(i.nome)}: <span class="amber">momento per momento</span></h1></div>
-    <div><button class="btn" data-act="scaricascheda" data-c="${code}">Scarica la tua scheda</button> <span class="note" style="margin-left:8px">Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell'app.</span></div>
+    <div><button class="btn" data-act="scaricascheda" data-c="${code}">${can ? 'Scarica la tua scheda' : 'Scarica la scheda'}</button> <span class="note" style="margin-left:8px">${can ? "Un file Word con tutto quello che hai scritto, da condividere anche con chi non è nell'app." : 'Un file Word con quello che il Maestro ha scritto finora.'}</span></div>
     ${extra || ''}
     ${timetable(i)}
     <section class="panel" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between"><span class="note" style="font-size:14px">Ogni giornata ripete lo stesso corso: <b>${i.istanze} istanze</b> in parallelo, <b>${i.giorni} giorni</b>, circa <b>${Math.round(i.ragazzi_per_istanza)} ragazzi</b> e <b>${Math.ceil(i.pattuglie_per_istanza)} pattuglie</b> per istanza (la media: può andare da 25 a 35 ragazzi, tieni un margine). Le quantità dei materiali si scrivono per <b>una</b> istanza: i totali li calcola l'app.</span>
