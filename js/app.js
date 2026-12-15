@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612141716';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141716';
-import { createCorso } from './corso.js?v=202612141716';
-import { createDoc } from './doc.js?v=202612141716';
-import { createPO } from './po.js?v=202612141716';
-import { createBudget } from './budget.js?v=202612141716';
-import { createEquipaggio } from './equipaggio.js?v=202612141716';
-import { createNumeri } from './numeri.js?v=202612141716';
-import { createSpunti } from './spunti.js?v=202612141716';
-import { createDomande } from './domande.js?v=202612141716';
+import { createClient } from './supabase.js?v=202612150711';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612150711';
+import { createCorso } from './corso.js?v=202612150711';
+import { createDoc } from './doc.js?v=202612150711';
+import { createPO } from './po.js?v=202612150711';
+import { createBudget } from './budget.js?v=202612150711';
+import { createEquipaggio } from './equipaggio.js?v=202612150711';
+import { createNumeri } from './numeri.js?v=202612150711';
+import { createSpunti } from './spunti.js?v=202612150711';
+import { createDomande } from './domande.js?v=202612150711';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;

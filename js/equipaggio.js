@@ -1,6 +1,6 @@
 /* L'equipaggio: i Maestri si presentano. Foto, telefono ed email li vede solo chi ha fatto l'accesso. */
 const GEMELLI = [['ER5', 'AV1', 'Pionierismo'], ['ER3', 'AV5', 'Fuochismo'], ['ER2', 'AV6', 'Cucina']];
-const CAMPI = [['perche', 'Perché questo corso', 'Che cosa ti ha portato a sceglierlo? Una o due frasi.'], ['posso', 'Dove posso dare una mano', 'Cosa sai fare bene e puoi mettere a disposizione degli altri Maestri.'], ['cerco', 'Dove ho bisogno di una mano', 'Cosa non conosci o non hai ancora risolto. Chiedere è un segno di serietà.']];
+const CAMPI = [['perche', 'Perché ho detto sì', 'Cosa ti ha convinto a dire di sì? Una o due frasi.'], ['posso', 'Dove posso dare una mano', 'Cosa sai fare bene e puoi mettere a disposizione degli altri Maestri.'], ['cerco', 'Dove ho bisogno di una mano', 'Cosa non conosci o non hai ancora risolto. Chiedere è un segno di serietà.']];
 
 export function createEquipaggio({ sb, esc, toast, me, arc: getArc, amb }) {
   const arc = { find: (f) => getArc().find(f), filter: (f) => getArc().filter(f), findIndex: (f) => getArc().findIndex(f) };
