@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612150711';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612150711';
-import { createCorso } from './corso.js?v=202612150711';
-import { createDoc } from './doc.js?v=202612150711';
-import { createPO } from './po.js?v=202612150711';
-import { createBudget } from './budget.js?v=202612150711';
-import { createEquipaggio } from './equipaggio.js?v=202612150711';
-import { createNumeri } from './numeri.js?v=202612150711';
-import { createSpunti } from './spunti.js?v=202612150711';
-import { createDomande } from './domande.js?v=202612150711';
+import { createClient } from './supabase.js?v=202612150837';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612150837';
+import { createCorso } from './corso.js?v=202612150837';
+import { createDoc } from './doc.js?v=202612150837';
+import { createPO } from './po.js?v=202612150837';
+import { createBudget } from './budget.js?v=202612150837';
+import { createEquipaggio } from './equipaggio.js?v=202612150837';
+import { createNumeri } from './numeri.js?v=202612150837';
+import { createSpunti } from './spunti.js?v=202612150837';
+import { createDomande } from './domande.js?v=202612150837';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -117,9 +117,8 @@ function crit(d) {
     g('Cosa si porta a casa', len(d.output) >= 30, len(d.output) > 0),
     g('Prova di PO', len(d.prova) >= 15, len(d.prova) > 0),
     g('Impegno fisico', !!d.fisico, false),
-    g('Capacità richieste', len(d.capacita) >= 3, len(d.capacita) > 0),
+    g('Cosa vi serve per partire', len(d.capacita) >= 3, len(d.capacita) > 0),
     g('Etichette', (d.etichette || []).length >= 1, false),
-    g('Aggancio alla cornice', len(d.cornice) >= 40, len(d.cornice) > 0),
   ];
 }
 const consOf = (code, k) => S.cons.find((x) => x.corso === code && x.tipo === k);
@@ -370,7 +369,7 @@ function viewIsola(part) {
   const nextC = ap.find((x) => !x.on);
   const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Gli approdi di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 6 · livello ${LEVELS[levelOf(n)]}</span></div>
     <div class="stamps cons">${ap.map((x, i) => { const stl = x.on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : x.rev ? 'background:transparent;color:var(--amber);border:2px solid var(--amber)' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; const gg = daysTo(x.scad); const quando = fmt(x.scad) + (!x.on && gg >= 0 ? ` · fra ${gg} gg` : !x.on ? ' · scaduta' : ''); const stato = x.on ? (x.auto ? 'completa' : x.k === 'odp' ? 'fatta' : x.c?.stato === 'ok' ? 'letta: Ok' : 'consegnata, in lettura') : x.rev ? 'da rivedere' : x.auto ? 'quando i Capi Corso sono «Ci sta»' : ''; const nota = x.rev && x.c?.nota ? `<small style="color:var(--amber)">${esc(x.c.nota)}</small>` : ''; const manca = !x.on && !x.auto && x.manca.length ? `<small>Manca: ${esc(x.manca.slice(0, 3).join(', '))}</small>` : ''; const btn = !x.on && !x.auto && canWrite(mine) && !x.manca.length ? `<button class="btn sm" data-act="consegno" data-t="${x.k}">${x.rev ? 'Consegno di nuovo' : 'Consegno'}</button>` : ''; return `<div class="stamp"><i style="${stl};transform:rotate(${x.on ? (i % 2 ? 6 : -8) : 0}deg)">${x.on ? '✓' : i + 1}</i><b>${x.t}</b><small>${quando}</small>${stato ? `<small>${stato}</small>` : ''}${nota}${manca}${btn}</div>`; }).join('')}</div></section>` : '';
-  const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-cosa', len(d.prova) >= 15], ['Scrivi il gesto di coraggio del corso', 'f-cornice', len(d.cornice) >= 40], ['Scrivi le capacità richieste', 'f-capacita', len(d.capacita) >= 3], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0]];
+  const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-cosa', len(d.prova) >= 15], ['Scrivi cosa vi serve per partire', 'f-capacita', len(d.capacita) >= 3], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
   const quests = mine ? `<section class="panel softmint"><div class="kicker" style="color:var(--mint)">Prossimi passi</div>${nextC ? `<p style="margin:0 0 8px;font-weight:800">Prossima consegna: ${esc(nextC.t)}, ${fmt(nextC.scad)}${daysTo(nextC.scad) >= 0 ? ` (fra ${daysTo(nextC.scad)} giorni)` : ' (scaduta)'}. <a href="#/passaporto" style="color:var(--mint)">Gli approdi →</a></p>` : ''}<ul>${open.length ? open.map((t) => `<li><a href="#/scheda" data-act="gof" data-f="${t[1]}" style="color:var(--mint);font-weight:700">${t[0]} →</a></li>`).join('') : '<li>L\'abstract è completo.</li>'}</ul></section>` : '';
   if (part === 'passaporto') {
@@ -386,12 +385,12 @@ function viewIsola(part) {
     <aside class="grow" style="flex:1 1 300px;display:flex;flex-direction:column;gap:18px">${detailPanel()}<div class="kicker" style="color:var(--mint)">Punto carta · le prossime tappe</div><section class="scad">${sc.map((m, i) => { const g = daysTo(m.data); return `<div class="${i === 0 ? 'first' : ''}"><small>${fmtRange(m.data, m.data_fine).toUpperCase()}${m.confermata === false ? ' · DA CONFERMARE' : ''}</small><b>${esc(m.titolo)}</b><em>${g <= 0 ? 'in corso' : 'tra ' + g + ' giorni'}</em></div>`; }).join('')}</section></aside></section>`;
 }
 
-const poListOf = (d) => (Array.isArray(d?.po_list) ? d.po_list : len(d?.prova) ? [{ spec: d.po_spec || '', n: d.po_n || 4, testo: d.prova, nota: d.prova_note || '' }] : []);
+const poListOf = (d) => (Array.isArray(d?.po_list) ? d.po_list : len(d?.prova) ? [{ spec: d.po_spec || '', n: d.po_n || 4, testo: d.prova, nota: d.prova_note || '' }] : []).slice(0, 1);
 const poPatch = (list) => ({ po_list: list, prova: list[0]?.testo || '', prova_note: list[0]?.nota || '', po_spec: list[0]?.spec || '', po_n: list[0]?.n || null });
 function poField(c, d) {
   const list = poListOf(d);
   const specs = (c.specialita && c.specialita.length ? c.specialita : [c.nome]);
-  const cards = list.map((e, i) => `<div class="pocard${i ? ' sec' : ''}"><div class="pohead"><span class="po-t ${i ? 'gialla' : 'mio'}">${i ? 'Secondaria' : 'Principale'}</span><b>${esc(e.spec || 'Prova libera')}</b><span class="muted">Prova ${e.n}${e.n === 4 ? ' · libera' : ''}</span><button type="button" class="pillbtn" data-act="porem" data-i="${i}">Togli</button></div>
+  const cards = list.map((e, i) => `<div class="pocard"><div class="pohead"><span class="po-t mio">La prova</span><b>${esc(e.spec || 'Prova libera')}</b><span class="muted">Prova ${e.n}${e.n === 4 ? ' · libera' : ''}</span><button type="button" class="pillbtn" data-act="porem" data-i="${i}">Togli</button></div>
     ${e.n === 4 ? `<textarea rows="2" data-poi="${i}" data-pof="testo" placeholder="Scrivi la prova: proposta dall'Esploratore/trice e/o suggerita dallo staff di Reparto">${esc(e.testo)}</textarea>` : `<p>${esc(e.testo)}</p>`}
     <input data-poi="${i}" data-pof="nota" maxlength="140" value="${esc(e.nota)}" placeholder="Come la copre il tuo corso (facoltativo, una riga)">
     ${e.spec ? `<a href="#/po" class="note" data-act="vaipo" data-v="${esc(e.spec)}">Leggi tutta la specialità: Sapere, Saper fare, Saper essere →</a>` : ''}</div>`).join('');
@@ -405,8 +404,8 @@ function poField(c, d) {
     const opts = pr.map((x) => `<button type="button" class="poopt" data-act="poadd" data-n="${x.n}"><b>Prova ${x.n}</b><span>${esc(x.testo)}</span></button>`).join('')
       + `<button type="button" class="poopt" data-act="poadd" data-n="4"><b>Prova 4 · libera</b><span>La scrivi tu, insieme allo staff di Reparto.</span></button>`;
     adder = `<div class="poadd"><b>Scegli la specialità e la prova</b><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${pills}${sel}</div>${pr.length ? '' : '<span class="note">Le prove di questa specialità non sono ancora caricate: usa la prova 4 e scrivila tu.</span>'}<div class="poopts">${opts}</div><button type="button" class="pillbtn" data-act="poclose">Annulla</button></div>`;
-  } else adder = `<button type="button" class="pillbtn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)" data-act="poopen">${list.length ? '+ Aggiungi un’altra prova (altra specialità o altra prova della stessa)' : '+ Scegli la prova di PO'}</button>`;
-  return `<div class="fld"><label>4 · Prove di PO <small>· una principale, poi quante secondarie vuoi: anche di altre specialità, anche di un’altra area. Al rientro il Capo Reparto riconosce le prove svolte.</small> ${SP.mini('po')}</label>${cards}${adder}</div>`;
+  } else adder = `<button type="button" class="pillbtn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)" data-act="poopen">${list.length ? 'Cambia prova' : '+ Scegli la prova di PO'}</button>`;
+  return `<div class="fld"><label>4 · Prova di PO <small>· una sola, di una sola specialità. Al rientro il Capo Reparto riconosce la prova svolta.</small> ${SP.mini('po')}</label>${cards}${adder}</div>`;
 }
 const specNome = (c) => (c.specialita && c.specialita.length ? c.specialita.join(' · ') : c.nome);
 const FH = (testo, esempio) => `<details class="fh"><summary>Come si scrive</summary><div>${testo}${esempio ? ` <em>Esempio: ${esempio}</em>` : ''}</div></details>`;
@@ -432,29 +431,27 @@ function viewScheda() {
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.", "«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»")}</div>
   ${poField(c, d)}
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
-  <div class="fld"><label for="f-capacita">6 · Capacità richieste <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
+  <div class="fld"><label for="f-capacita">6 · Cosa vi serve per partire <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
   <div class="fld"><label>7 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div>${FH("Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata.")}</div>
-  <div class="fld"><label for="f-cornice">8 · Aggancio alla cornice <small>· «Quale gesto di coraggio rende possibile il tuo corso?»</small></label><textarea id="f-cornice" rows="2" data-f="cornice" placeholder="Es. Crocevia: incontrare chi non conosci. Scrivi dove e come lo vedrete nella giornata.">${esc(d.cornice)}</textarea>${FH("Quale gesto di coraggio rende possibile il tuo corso e dove lo si vede nella giornata. La cornice è spiegata in «I contesti».")}</div>
   <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="consegno" data-t="abstract" id="timbra">Consegno l'abstract</button><span class="save" id="save">${consDone(code, 'abstract') ? 'Abstract già consegnato' : 'Salvata in automatico'}</span></div></div></div>
   <aside class="grow" style="flex:1 1 400px;max-width:520px;display:flex;flex-direction:column;gap:14px"><div><div class="kicker amber" style="color:var(--amber)">Il simulatore</div><span class="note">Così i ragazzi vedranno il tuo corso nell'app delle iscrizioni. Scrivi a sinistra: la carta cambia qui.</span></div>
-  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>DA SAPER FARE</dt><dd id="v-capacita"></dd></div><div><dt>CHIEDETEVI</dt><dd id="v-cornice" style="font-style:italic"></dd></div></dl></div></div>
+  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>COSA VI SERVE PER PARTIRE</dt><dd id="v-capacita"></dd></div></dl></div></div>
   <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, o non le viene voglia di sceglierlo, riscrivi «Cosa si fa».</div></div></aside></section>`;
 }
 function refreshScheda() {
   const d = S.scheda.dati || {}; const cr = crit(d); const done = cr.filter((x) => x[1] === 2).length;
   const sty = [['Manca', 'var(--coral)'], ['Quasi', 'var(--amber)'], ['Fatto', 'var(--mint)']];
   const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
-  set('pct', Math.round(done / 8 * 100) + '%');
-  const pb = $('#pbar'); if (pb) pb.style.width = done / 8 * 100 + '%';
-  set('msg', done === 8 ? 'Tutto l\'abstract è pronto: puoi consegnarlo.' : cr.every((x) => x[1] >= 1) ? 'Ogni campo ha qualcosa: puoi consegnare. Rileggi quelli «Quasi»: sono un po\' brevi.' : done >= 6 ? `Ci sei quasi. Ne mancano ${8 - done} e puoi consegnare.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
+  set('pct', Math.round(done / cr.length * 100) + '%');
+  const pb = $('#pbar'); if (pb) pb.style.width = done / cr.length * 100 + '%';
+  set('msg', done === cr.length ? 'Tutto l\'abstract è pronto: puoi consegnarlo.' : cr.every((x) => x[1] >= 1) ? 'Ogni campo ha qualcosa: puoi consegnare. Rileggi quelli «Quasi»: sono un po\' brevi.' : done >= cr.length - 2 ? `Ci sei quasi. Ne mancano ${cr.length - done} e puoi consegnare.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
   const ch = $('#checks'); if (ch) ch.innerHTML = cr.map(([n, s]) => `<div><span class="pill" style="background:${sty[s][1]}">${sty[s][0]}</span><span>${n}</span></div>`).join('');
   set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
   set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
   set('v-cosa', len(d.cosa) ? d.cosa : 'Qui comparirà quello che scrivi in «Cosa si fa».');
-  const vp = $('#v-prova'); if (vp) { const L = poListOf(d).filter((e) => len(e.testo)); vp.innerHTML = L.length ? L.map((e, i) => `<div${i ? ' style="margin-top:8px"' : ''}><b>${esc(e.spec || 'Prova libera')} · prova ${e.n}${i ? '' : ' (principale)'}</b><br>${esc(e.testo)}${len(e.nota) ? `<br><i>${esc(e.nota)}</i>` : ''}</div>`).join('') : 'Da scegliere: la prova di PO che chiude la specialità.'; }
+  const vp = $('#v-prova'); if (vp) { const L = poListOf(d).filter((e) => len(e.testo)); vp.innerHTML = L.length ? L.map((e, i) => `<div><b>${esc(e.spec || 'Prova libera')} · prova ${e.n}</b><br>${esc(e.testo)}${len(e.nota) ? `<br><i>${esc(e.nota)}</i>` : ''}</div>`).join('') : 'Da scegliere: la prova di PO che chiude la specialità.'; }
   set('v-output', len(d.output) ? d.output : 'Da scrivere.');
   set('v-capacita', len(d.capacita) ? d.capacita : 'Da scrivere.');
-  set('v-cornice', len(d.cornice) ? d.cornice : 'Dove, oggi, la nostra pattuglia è stata coraggiosa insieme?');
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e) => `<span>${esc(e)}</span>`).join('');
   const tb = $('#timbra'); if (tb) { const gia = consDone(S.schedaCorso, 'abstract'); tb.disabled = !canWrite(S.schedaCorso) || !cr.every((x) => x[1] >= 1) || gia; tb.textContent = gia ? 'Abstract consegnato ✓' : consOf(S.schedaCorso, 'abstract') ? 'Consegno di nuovo' : 'Consegno l\'abstract'; }
   document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -749,8 +746,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'poclose') { S.poOpen = false; await render(); return; }
   if (a === 'pobr') { S.poBrowse = b.dataset.v; await render(); return; }
   if (a === 'poadd') {
-    const n = Number(b.dataset.n); const sp = S.poBrowse; const list = [...poListOf(S.scheda.dati)];
-    if (n !== 4 && list.some((e) => e.spec === sp && e.n === n)) { S.poOpen = false; await render(); return; }
+    const n = Number(b.dataset.n); const sp = S.poBrowse; const list = [];
     list.push({ spec: sp, n, testo: n === 4 ? '' : PO.proveFor(sp).find((x) => x.n === n)?.testo || '', nota: '' });
     S.poOpen = false; S.scheda.dati = { ...S.scheda.dati, ...poPatch(list) };
     await saveScheda(poPatch(list), true); await render(); return;
