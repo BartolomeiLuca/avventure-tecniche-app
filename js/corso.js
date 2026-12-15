@@ -1,14 +1,15 @@
-import { docxBlob, scarica } from './docx.js?v=202612151416';
+import { docxBlob, scarica } from './docx.js?v=202612151740';
 /* Sezioni "Il corso" (momenti + materiali) e "Capi Corso". Modulo autonomo: l'app gli passa sb, esc, toast. */
 const etichOrd = (a) => { const l = Array.isArray(a) ? a.filter(Boolean) : []; return l.length ? `Principale: ${l[0]}${l.length > 1 ? ` · Secondarie: ${l.slice(1).join(', ')}` : ''}` : ''; };
 const BASI = [['in_tutto', 'in tutto'], ['per_persona', 'per ragazzo'], ['per_pattuglia', 'per pattuglia']];
 const NATURA = [['riutilizzabile', 'riutilizzabile'], ['monouso', 'monouso'], ['di_recupero', 'di recupero']];
 const PR0 = 720; const PR1 = 810; /* pausa pranzo: 12:00–13:30, non negoziabile */
-const FINE_STD = 990; /* termine 16:30, non negoziabile (Avamposto ed Erranti) */
+const FINE_STD = 990; /* termine 16:30, non negoziabile (Erranti) */
+const FINE_AVA = 960; /* Avamposto: attività fino alle 16:00, poi lo spostamento al sottocampo */
 const FINE_CRO = 1050; /* Crocevia: si finisce alle 17:30, poi il viaggio di rientro */
 const APERTURA = 10; const CHIUSURA = 10; /* quadrati di apertura e chiusura automatici; la rielaborazione è automatica ma la sua durata la scrive il Maestro */
 const INFO = {
-  pianob: ['Piano B', ['Cosa fai se il programma non regge. Vale per tutto il corso e per tutte le istanze: si scrive una volta sola.', 'Deve essere praticabile nello stesso slot orario. È obbligatorio a Crocevia e richiesto a tutti i corsi. Lo attiva il Responsabile di Contesto.', 'Pensa a: pioggia o maltempo, caldo eccessivo, ritardo sul programma, materiali mancanti, pochi Capi presenti, un gruppo poco coinvolto, un infortunio.']],
+  pianob: ['Piano B', ['Cosa fai se il programma non regge. Vale per tutto il corso e per tutte le istanze: si scrive una volta sola.', 'Deve essere praticabile nello stesso slot orario. È obbligatorio per tutti i corsi, in tutti i contesti. Lo attiva il Responsabile di Contesto.', 'Pensa a: pioggia o maltempo, caldo eccessivo, ritardo sul programma, materiali mancanti, pochi Capi presenti, un gruppo poco coinvolto, un infortunio.']],
   sicurezza: ['Sicurezza', ['I rischi del tuo corso e come li gestisci: attrezzi, fuoco, acqua, quota, percorsi. Descrivili in concreto.', 'Il Settore Sicurezza li valida e li inserisce nel Piano d\'Emergenza del campo.', 'Il Capo Corso dell\'istanza può fermare il corso in qualsiasi momento in caso di emergenza, e avvisa subito.']],
   scelta: ['Il momento in cui la pattuglia decide', ['Almeno una volta, durante la giornata, la pattuglia decide davvero. E la sua scelta cambia come va la giornata.', 'Il test: se scegliesse il contrario, la giornata andrebbe diversamente? Se no, non è ancora una scelta vera.', 'Non vale: un voto con la scelta già fatta, opzioni costruite per portarli dove vuoi tu, un parere chiesto e poi ignorato. Offri 2–3 strade che accetteresti davvero tutte.', 'Esempio, Pionierismo: la pattuglia decide se il ponte sarà alto o basso. Alto: servono due legature in più e una prova di carico. Basso: si passa subito alla prova di portata.']],
   livello: ['Quanto guida la pattuglia', ['Dichiara quanto, in questo corso, decide la pattuglia. Non c\'è un livello giusto: conta che sia onesto e che si veda nella giornata.', 'Consultazione: raccogli idee e pareri, poi decidi tu e spieghi perché. Se la decisione è già presa, chiamala consultazione, non protagonismo.', 'Collaborazione: decidete insieme, alla pari, su una parte della giornata.', 'Protagonismo reale: decidono loro, dentro i confini che hai dichiarato (sicurezza, tempi, spazi, valori). Tu sostieni, non guidi.', 'Dichiarare il livello evita aspettative sbagliate e riduce la partecipazione di facciata. Dillo anche ai ragazzi all\'inizio: «Qui decidete voi alcune cose vere. Non tutto: vi dico subito cosa non si può cambiare, ma il resto è vostro.»', 'Qualunque livello scegli, in un momento la pattuglia decide davvero: è il requisito, e si scrive qui sotto.']],
@@ -26,7 +27,7 @@ const STATI = [['Da contattare', '#4a5599'], ['Contattato', '#ffc233'], ['Ci sta
 export function createCorso({ sb, esc, toast }) {
   const Z = { code: null, info: null, mom: [], mat: [], capi: [], q: null, open: new Set(), timers: {}, pend: {} };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
-  const dstart = () => { const d = Z.info?.ambito === 'Crocevia' ? '10:00' : '09:00'; try { return localStorage.getItem('at_dstart') || d; } catch { return d; } };
+  const dstart = () => { const d = Z.info?.ambito === 'Crocevia' ? '10:00' : Z.info?.ambito === 'Avamposto' ? '09:30' : '09:00'; try { return localStorage.getItem('at_dstart') || d; } catch { return d; } };
   const toMin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   const hhmm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const durFmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`);
@@ -55,7 +56,7 @@ export function createCorso({ sb, esc, toast }) {
   function syncDur(m) { const t = sumSc(m); if (t > 0 && m.durata_min !== t) { m.durata_min = t; patch('momenti', m.id, { durata_min: t }); } }
   const f1 = (n) => (Math.round(n * 100) / 100).toLocaleString('it-IT');
   const riel = () => Math.max(0, parseInt(Z.q?.rielaborazione_min, 10) || 0);
-  const fineGiorno = () => (Z.info?.ambito === 'Crocevia' ? FINE_CRO : FINE_STD);
+  const fineGiorno = () => (Z.info?.ambito === 'Crocevia' ? FINE_CRO : Z.info?.ambito === 'Avamposto' ? FINE_AVA : FINE_STD);
   const BLK = [['mattino', 'Mattino'], ['pomeriggio', 'Pomeriggio']];
   function timeline() {
     const d0 = toMin(dstart()); const fine = fineGiorno(); const finePom = fine - riel() - CHIUSURA; const out = [];
@@ -178,11 +179,12 @@ export function createCorso({ sb, esc, toast }) {
 
   const TT = {
     Crocevia: [['09:00', 'Viaggio di andata', '60 min'], ['10:00', 'Quadrato di apertura', '10 min', 2], ['10:10', 'Attività del mattino', '1 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '', 0], ['—', 'Momento di rielaborazione · durata libera', '', 2], ['17:20', 'Quadrato di chiusura', '10 min', 2], ['17:30', 'Viaggio di rientro', '60 min']],
+    Avamposto: [['09:00', 'Spostamento verso l\'area', '30 min'], ['09:30', 'Quadrato di apertura', '10 min', 2], ['09:40', 'Attività del mattino', '2 h 20 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '', 0], ['—', 'Momento di rielaborazione · durata libera', '', 2], ['15:50', 'Quadrato di chiusura', '10 min', 2], ['16:00', 'Termine', '', 1], ['16:00', 'Spostamento al sottocampo', '30 min']],
     std: [['09:00', 'Quadrato di apertura', '10 min', 2], ['09:10', 'Attività del mattino', '2 h 50 min'], ['12:00', 'Pausa pranzo', '', 1], ['13:30', 'Attività del pomeriggio', '', 0], ['—', 'Momento di rielaborazione · durata libera', '', 2], ['16:20', 'Quadrato di chiusura', '10 min', 2], ['16:30', 'Termine', '', 1]],
   };
   function timetable(i) {
     const rows = TT[i.ambito] || TT.std; const nome = i.ambito === 'Crocevia' ? 'Crocevia' : i.ambito === 'Avamposto' ? 'Avamposto' : 'Erranti';
-    return `<section class="panel"><h2 class="h2" style="margin-bottom:2px">La giornata tipo · ${nome}</h2><p class="note" style="margin:0">${i.ambito === 'Crocevia' ? 'Gli orari sono orientativi, tranne le 12:00.' : 'Gli orari sono orientativi, tranne le <b>12:00</b> e le <b>16:30</b>.'} Quelli segnati «non negoziabili» non si spostano: i momenti si disegnano dentro questa cornice.</p>
+    return `<section class="panel"><h2 class="h2" style="margin-bottom:2px">La giornata tipo · ${nome}</h2><p class="note" style="margin:0">${i.ambito === 'Crocevia' ? 'Gli orari sono orientativi, tranne le 12:00.' : 'Gli orari sono orientativi, tranne le <b>12:00</b> e le <b>' + (i.ambito === 'Avamposto' ? '16:00' : '16:30') + '</b>.'} Quelli segnati «non negoziabili» non si spostano: i momenti si disegnano dentro questa cornice.</p>
       <div class="tt">${rows.map(([h, t, d, f]) => `<b>${h}</b><span>${t}${f === 2 ? ' <small class="fix">automatico</small>' : f ? ' <small class="fix">non negoziabile</small>' : ''}</span><small>${d}</small>`).join('')}</div></section>`;
   }
   const ACC = { Erranti: '12997A', Avamposto: 'B7790A', Crocevia: 'D6402F' };
