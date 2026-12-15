@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612151452';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151452';
-import { createCorso } from './corso.js?v=202612151452';
-import { createDoc } from './doc.js?v=202612151452';
-import { createPO } from './po.js?v=202612151452';
-import { createBudget } from './budget.js?v=202612151452';
-import { createEquipaggio } from './equipaggio.js?v=202612151452';
-import { createNumeri } from './numeri.js?v=202612151452';
-import { createSpunti } from './spunti.js?v=202612151452';
-import { createDomande } from './domande.js?v=202612151452';
+import { createClient } from './supabase.js?v=202612151427';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151427';
+import { createCorso } from './corso.js?v=202612151427';
+import { createDoc } from './doc.js?v=202612151427';
+import { createPO } from './po.js?v=202612151427';
+import { createBudget } from './budget.js?v=202612151427';
+import { createEquipaggio } from './equipaggio.js?v=202612151427';
+import { createNumeri } from './numeri.js?v=202612151427';
+import { createSpunti } from './spunti.js?v=202612151427';
+import { createDomande } from './domande.js?v=202612151427';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -493,7 +493,7 @@ function refreshScheda() {
   const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
   set('pct', Math.round(done / cr.length * 100) + '%');
   const pb = $('#pbar'); if (pb) pb.style.width = done / cr.length * 100 + '%';
-  set('msg', done === cr.length ? 'Tutto l\'abstract è pronto: puoi consegnarlo.' : cr.every((x) => x[1] >= 1) ? 'Ogni campo ha qualcosa: puoi consegnare. Rileggi quelli «Quasi»: sono un po\' brevi.' : done >= cr.length - 2 ? `Ci sei quasi. Ne mancano ${cr.length - done} e puoi consegnare.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
+  set('msg', ['consegnata_app', 'consegnata_retro', 'approvata'].includes(S.scheda.stato) ? (done === cr.length ? 'L\'abstract è completo.' : 'Abstract consegnato.') : done === cr.length ? 'Tutto l\'abstract è pronto: puoi consegnarlo.' : cr.every((x) => x[1] >= 1) ? 'Ogni campo ha qualcosa: puoi consegnare. Rileggi quelli «Quasi»: sono un po\' brevi.' : done >= cr.length - 2 ? `Ci sei quasi. Ne mancano ${cr.length - done} e puoi consegnare.` : 'Partenza buona. Ogni campo completato accende un pezzo della carta.');
   const ch = $('#checks'); if (ch) ch.innerHTML = cr.map(([n, s]) => `<div><span class="pill" style="background:${sty[s][1]}">${sty[s][0]}</span><span>${n}</span></div>`).join('');
   set('ncosa', len(d.cosa) + ' caratteri · ne bastano circa 120');
   set('v-titolo', len(d.titolo) ? d.titolo : 'Titolo del corso');
