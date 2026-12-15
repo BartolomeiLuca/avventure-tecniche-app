@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612151459';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151459';
-import { createCorso } from './corso.js?v=202612151459';
-import { createDoc } from './doc.js?v=202612151459';
-import { createPO } from './po.js?v=202612151459';
-import { createBudget } from './budget.js?v=202612151459';
-import { createEquipaggio } from './equipaggio.js?v=202612151459';
-import { createNumeri } from './numeri.js?v=202612151459';
-import { createSpunti } from './spunti.js?v=202612151459';
-import { createDomande } from './domande.js?v=202612151459';
+import { createClient } from './supabase.js?v=202612151416';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151416';
+import { createCorso } from './corso.js?v=202612151416';
+import { createDoc } from './doc.js?v=202612151416';
+import { createPO } from './po.js?v=202612151416';
+import { createBudget } from './budget.js?v=202612151416';
+import { createEquipaggio } from './equipaggio.js?v=202612151416';
+import { createNumeri } from './numeri.js?v=202612151416';
+import { createSpunti } from './spunti.js?v=202612151416';
+import { createDomande } from './domande.js?v=202612151416';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -226,11 +226,11 @@ const DESC = {
   vademecum: 'Cosa fare e a chi chiedere, per situazione. Il dettaglio sta nelle pagine dell\'app.',
   spunti: 'Idee e provocazioni per progettare il corso. Prendi quello che ti serve.',
   po: 'Le specialità della Progressione Personale e le prove che i corsi possono agganciare.',
-  scheda: "L'abstract del tuo corso nell'app: quello che i ragazzi leggeranno quando sceglieranno. Scrivi a sinistra, la carta si costruisce a destra. Quando i Responsabili lo approvano, l'abstract si congela e non si cambia più.",
+  scheda: "L'abstract del tuo corso nell'app: quello che i ragazzi leggeranno quando sceglieranno. Scrivi a sinistra, la carta si costruisce a destra. Quando i Responsabili lo approvano, l'abstract si congela e non si cambia più. Non aspettare la squadra completa: puoi cominciare anche con soli 2 Capi Corso.",
   corso: 'Qui progetti il corso: i momenti della giornata, il time table, le attività passo per passo, i materiali e il Piano B.',
-  capi: 'La squadra dei Capi Corso: chi hai in mente, a che punto sei, con che competenze.',
+  capi: 'La squadra dei Capi Corso: chi hai in mente, a che punto sei, con che competenze. Si parte anche con soli 2 Capi Corso: gli altri si aggiungono man mano, entro il 31 marzo.',
   budget: 'Quanto puoi spendere per il tuo corso. La spesa prevista si calcola da sola dai materiali che inserisci in «Il corso».',
-  calendario: 'Le scadenze e le tappe del cammino fino al campo.',
+  calendario: 'Le scadenze e le tappe del cammino fino al campo. I tempi dell\u2019abstract sono stretti: non serve aspettare la squadra completa, si comincia anche con soli 2 Capi Corso.',
   riunioni: 'Gli incontri online: cosa si fa in ciascuno.',
   domande: 'Quello che non puoi decidere da solo: scrivilo qui, avvisiamo il Responsabile di Contesto. Dopo 5 giorni lavorativi sale ai Responsabili AT.',
   cruscotto: "Come va l'arcipelago: schede, corsi presi, dove serve una mano.",
