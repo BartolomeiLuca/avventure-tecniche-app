@@ -1,13 +1,13 @@
-import { createClient } from './supabase.js?v=202612150843';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612150843';
-import { createCorso } from './corso.js?v=202612150843';
-import { createDoc } from './doc.js?v=202612150843';
-import { createPO } from './po.js?v=202612150843';
-import { createBudget } from './budget.js?v=202612150843';
-import { createEquipaggio } from './equipaggio.js?v=202612150843';
-import { createNumeri } from './numeri.js?v=202612150843';
-import { createSpunti } from './spunti.js?v=202612150843';
-import { createDomande } from './domande.js?v=202612150843';
+import { createClient } from './supabase.js?v=202612151125';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612151125';
+import { createCorso } from './corso.js?v=202612151125';
+import { createDoc } from './doc.js?v=202612151125';
+import { createPO } from './po.js?v=202612151125';
+import { createBudget } from './budget.js?v=202612151125';
+import { createEquipaggio } from './equipaggio.js?v=202612151125';
+import { createNumeri } from './numeri.js?v=202612151125';
+import { createSpunti } from './spunti.js?v=202612151125';
+import { createDomande } from './domande.js?v=202612151125';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let CZ; let DOC; let PO; let BD; let EQ; let NUM; let SP; let DQ;
@@ -93,9 +93,16 @@ async function loadCommon() {
   S.ri = (r.data || []).map((x) => ({ ...x, riunione_attivita: (x.riunione_attivita || []).sort((p, q) => p.ordine - q.ordine) }));
 }
 async function loadScheda(code) {
-  const { data } = await sb.from('schede').select('*').eq('corso', code).maybeSingle();
+  const [{ data }, sg, cs] = await Promise.all([
+    sb.from('schede').select('*').eq('corso', code).maybeSingle(),
+    sb.from('specialita_suggerite').select('specialita,ordine').eq('corso', code).order('ordine'),
+    sb.from('corsi').select('specialita,principale_candidate').eq('codice', code).maybeSingle(),
+  ]);
   S.scheda = data || { corso: code, dati: {}, stato: 'da_iniziare' };
   S.schedaCorso = code;
+  /* la specialità principale arriva sempre dal database (corsi.specialita, prima voce): nessun ripiego sul nome del corso */
+  S.sc = { corso: code, principale: cs.data?.specialita?.[0] || '', cand: cs.data?.principale_candidate || null, sugg: (sg.data || []).map((x) => x.specialita) };
+  S.tutte = ruolo() === 'maestro' ? null : (await sb.from('schede').select('corso,dati')).data || [];
 }
 const myCourse = () => (ruolo() === 'maestro' ? S.profilo.corso : null);
 /* scrive solo il Maestro del corso; responsabili e Settore guardano (stessa regola nel database) */
@@ -109,16 +116,27 @@ function lockMain(main) {
 
 /* ---------- logica della scheda ---------- */
 const len = (x) => (x || '').trim().length;
+const princ = (c) => (c && ((S.sc && S.sc.corso === c.codice && S.sc.principale) || c.specialita?.[0])) || '';
+const provaOk = (d) => [1, 2, 3].includes(Number(d.prova_n)) && len(d.prova) >= 15;
+const lqOf = (d) => [0, 1, 2].map((i) => (Array.isArray(d?.domande_livello) ? d.domande_livello[i] : '') || '');
+const lqOk = (d) => lqOf(d).every((x) => len(x) >= 8);
+/* stessa specialità principale e stessa prova in due contesti diversi: la pattuglia le farebbe due volte (avviso ai Responsabili, non blocca) */
+const collisioni = (c) => {
+  if (ruolo() === 'maestro' || !S.tutte) return [];
+  const n = Number(S.scheda?.dati?.prova_n); const sp = princ(c); if (!sp || !n) return [];
+  return S.tutte.filter((x) => x.corso !== c.codice && Number(x.dati?.prova_n) === n).map((x) => S.arc.find((y) => y.codice === x.corso)).filter((y) => y && y.ambito !== c.ambito && y.specialita?.[0] === sp);
+};
 function crit(d) {
   const g = (n, ok, part) => [n, ok ? 2 : part ? 1 : 0];
   return [
     g('Titolo', len(d.titolo) >= 3, len(d.titolo) > 0),
     g('Cosa si fa', len(d.cosa) >= 60, len(d.cosa) > 0),
     g('Cosa si porta a casa', len(d.output) >= 30, len(d.output) > 0),
-    g('Prova di PO', len(d.prova) >= 15, len(d.prova) > 0),
+    g('Prova di PO', provaOk(d), false),
     g('Impegno fisico', !!d.fisico, false),
     g('Cosa vi serve per partire', len(d.capacita) >= 3, len(d.capacita) > 0),
     g('Etichette', (d.etichette || []).length >= 1, false),
+    g('Tre domande del livello', lqOk(d), lqOf(d).some((x) => len(x) > 0)),
   ];
 }
 const consOf = (code, k) => S.cons.find((x) => x.corso === code && x.tipo === k);
@@ -369,7 +387,7 @@ function viewIsola(part) {
   const nextC = ap.find((x) => !x.on);
   const stampsHtml = mine ? `<section class="panel" style="display:flex;flex-direction:column;gap:20px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Gli approdi di ${mine} · ${esc(c0?.nome || '')}</h2><span class="muted" style="font-size:13px;font-weight:700">${n} timbri su 6 · livello ${LEVELS[levelOf(n)]}</span></div>
     <div class="stamps cons">${ap.map((x, i) => { const stl = x.on ? 'background:var(--mint);color:#0b1026;border:0;box-shadow:0 0 22px #3de0b555' : x.rev ? 'background:transparent;color:var(--amber);border:2px solid var(--amber)' : 'background:transparent;color:#7f88bf;border:2px dashed #4a5599'; const gg = daysTo(x.scad); const quando = fmt(x.scad) + (!x.on && gg >= 0 ? ` · fra ${gg} gg` : !x.on ? ' · scaduta' : ''); const stato = x.on ? (x.auto ? 'completa' : x.k === 'odp' ? 'fatta' : x.c?.stato === 'ok' ? 'letta: Ok' : 'consegnata, in lettura') : x.rev ? 'da rivedere' : x.auto ? 'quando i Capi Corso sono «Ci sta»' : ''; const nota = x.rev && x.c?.nota ? `<small style="color:var(--amber)">${esc(x.c.nota)}</small>` : ''; const manca = !x.on && !x.auto && x.manca.length ? `<small>Manca: ${esc(x.manca.slice(0, 3).join(', '))}</small>` : ''; const btn = !x.on && !x.auto && canWrite(mine) && !x.manca.length ? `<button class="btn sm" data-act="consegno" data-t="${x.k}">${x.rev ? 'Consegno di nuovo' : 'Consegno'}</button>` : ''; return `<div class="stamp"><i style="${stl};transform:rotate(${x.on ? (i % 2 ? 6 : -8) : 0}deg)">${x.on ? '✓' : i + 1}</i><b>${x.t}</b><small>${quando}</small>${stato ? `<small>${stato}</small>` : ''}${nota}${manca}${btn}</div>`; }).join('')}</div></section>` : '';
-  const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-cosa', len(d.prova) >= 15], ['Scrivi cosa vi serve per partire', 'f-capacita', len(d.capacita) >= 3], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0]];
+  const todo = [['Scrivi «Cosa si fa» in due frasi', 'f-cosa', len(d.cosa) >= 60], ['Scrivi cosa si porta a casa', 'f-output', len(d.output) >= 30], ['Scegli la prova di PO', 'f-prova', provaOk(d)], ['Scrivi cosa vi serve per partire', 'f-capacita', len(d.capacita) >= 3], ['Scegli le etichette', 'etichette', (d.etichette || []).length > 0], ['Scrivi le tre domande del livello', 'f-lq0', lqOk(d)]];
   const open = todo.filter((t) => !t[2]).slice(0, 3);
   const quests = mine ? `<section class="panel softmint"><div class="kicker" style="color:var(--mint)">Prossimi passi</div>${nextC ? `<p style="margin:0 0 8px;font-weight:800">Prossima consegna: ${esc(nextC.t)}, ${fmt(nextC.scad)}${daysTo(nextC.scad) >= 0 ? ` (fra ${daysTo(nextC.scad)} giorni)` : ' (scaduta)'}. <a href="#/passaporto" style="color:var(--mint)">Gli approdi →</a></p>` : ''}<ul>${open.length ? open.map((t) => `<li><a href="#/scheda" data-act="gof" data-f="${t[1]}" style="color:var(--mint);font-weight:700">${t[0]} →</a></li>`).join('') : '<li>L\'abstract è completo.</li>'}</ul></section>` : '';
   if (part === 'passaporto') {
@@ -388,26 +406,50 @@ function viewIsola(part) {
 const poListOf = (d) => (Array.isArray(d?.po_list) ? d.po_list : len(d?.prova) ? [{ spec: d.po_spec || '', n: d.po_n || 4, testo: d.prova, nota: d.prova_note || '' }] : []).slice(0, 1);
 const poPatch = (list) => ({ po_list: list, prova: list[0]?.testo || '', prova_note: list[0]?.nota || '', po_spec: list[0]?.spec || '', po_n: list[0]?.n || null });
 function poField(c, d) {
-  const list = poListOf(d);
-  const specs = (c.specialita && c.specialita.length ? c.specialita : [c.nome]);
-  const cards = list.map((e, i) => `<div class="pocard"><div class="pohead"><span class="po-t mio">La prova</span><b>${esc(e.spec || 'Prova libera')}</b><span class="muted">Prova ${e.n}${e.n === 4 ? ' · libera' : ''}</span><button type="button" class="pillbtn" data-act="porem" data-i="${i}">Togli</button></div>
-    ${e.n === 4 ? `<textarea rows="2" data-poi="${i}" data-pof="testo" placeholder="Scrivi la prova: proposta dall'Esploratore/trice e/o suggerita dallo staff di Reparto">${esc(e.testo)}</textarea>` : `<p>${esc(e.testo)}</p>`}
-    <input data-poi="${i}" data-pof="nota" maxlength="140" value="${esc(e.nota)}" placeholder="Come la copre il tuo corso (facoltativo, una riga)">
-    ${e.spec ? `<a href="#/po" class="note" data-act="vaipo" data-v="${esc(e.spec)}">Leggi tutta la specialità: Sapere, Saper fare, Saper essere →</a>` : ''}</div>`).join('');
-  let adder;
-  if (S.poOpen) {
-    const br = S.poBrowse || specs[0];
-    const pr = PO.proveFor(br);
-    const pills = specs.map((n) => `<button type="button" class="pillbtn ${n === br ? 'on' : ''}" data-act="pobr" data-v="${esc(n)}" aria-pressed="${n === br}">${esc(n)}</button>`).join('');
-    const groups = {}; PO.nomi().forEach((x) => { (groups[x.area] ||= []).push(x.nome); });
-    const sel = `<select id="po-sel" aria-label="Un'altra specialità"><option value="">Un’altra specialità…</option>${Object.entries(groups).map(([a, ns]) => `<optgroup label="${esc(a)}">${ns.map((n) => `<option value="${esc(n)}" ${n === br ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
-    const opts = pr.map((x) => `<button type="button" class="poopt" data-act="poadd" data-n="${x.n}"><b>Prova ${x.n}</b><span>${esc(x.testo)}</span></button>`).join('')
-      + `<button type="button" class="poopt" data-act="poadd" data-n="4"><b>Prova 4 · libera</b><span>La scrivi tu, insieme allo staff di Reparto.</span></button>`;
-    adder = `<div class="poadd"><b>Scegli la specialità e la prova</b><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${pills}${sel}</div>${pr.length ? '' : '<span class="note">Le prove di questa specialità non sono ancora caricate: usa la prova 4 e scrivila tu.</span>'}<div class="poopts">${opts}</div><button type="button" class="pillbtn" data-act="poclose">Annulla</button></div>`;
-  } else adder = `<button type="button" class="pillbtn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)" data-act="poopen">${list.length ? 'Cambia prova' : '+ Scegli la prova di PO'}</button>`;
-  return `<div class="fld"><label>4 · Prova di PO <small>· una sola, di una sola specialità. Al rientro il Capo Reparto riconosce la prova svolta.</small> ${SP.mini('po')}</label>${cards}${adder}</div>`;
+  const sp = princ(c);
+  const pr = sp ? PO.proveFor(sp) : [];
+  const cur = Number(d.prova_n);
+  const nota = poListOf(d)[0]?.nota || '';
+  const opts = pr.map((x) => `<button type="button" class="poopt ${cur === x.n ? 'on' : ''}" data-act="provasel" data-n="${x.n}" aria-pressed="${cur === x.n}"><b>Prova ${x.n}</b><span>${esc(x.testo)}</span></button>`).join('');
+  const vecchia = !cur && len(d.prova) > 0 ? `<p class="note" style="color:var(--amber)"><b>Avevi scritto una prova a mano.</b> Ora la prova si sceglie tra le tre di ${esc(sp)}: scegline una.</p>` : '';
+  const corpo = !sp ? '<p class="note">Prima serve la specialità principale del corso.</p>'
+    : !pr.length ? '<p class="note">Le prove di questa specialità non sono ancora caricate: scrivilo al tuo Responsabile di Contesto.</p>'
+    : `<div class="poopts" id="f-prova" tabindex="-1">${opts}</div>${cur >= 1 && cur <= 3 ? `<input data-poi="0" data-pof="nota" maxlength="140" value="${esc(nota)}" placeholder="Come la copre il tuo corso (facoltativo, una riga)">` : ''}<a href="#/po" class="note" data-act="vaipo" data-v="${esc(sp)}">Leggi tutta la specialità: Sapere, Saper fare, Saper essere →</a>`;
+  return `<div class="fld"><label>4 · Prova di PO <small>· una delle tre prove della specialità principale${sp ? ': ' + esc(sp) : ''}. Al rientro il Capo Reparto riconosce la prova svolta.</small> ${SP.mini('po')}</label>${vecchia}${corpo}</div>`;
 }
-const specNome = (c) => (c.specialita && c.specialita.length ? c.specialita.join(' · ') : c.nome);
+const specNome = (c) => princ(c);
+/* principale: in chiaro, sola lettura (la decidono i Responsabili); eccezione: corsi marcati «da confermare», scelta una tantum del Maestro */
+function princBlock(c) {
+  const sp = princ(c); const mio = canWrite(c.codice); const cand = S.sc?.cand;
+  const col = collisioni(c);
+  const head = !sp
+    ? `<div class="speclock warn"><b>Manca la specialità principale.</b> ${mio ? 'Scrivilo al tuo Responsabile di Contesto: la imposta lui.' : 'Va impostata nel database (corso_imposta_principale).'}</div>`
+    : `<div class="speclock">${esc(sp)} <i class="pr">Principale</i></div>`;
+  let extra = '';
+  if (sp && cand && cand.length) {
+    if (mio) {
+      const pick = S.candPick || sp;
+      extra = `<div class="poadd"><b>Questa principale è da confermare con te</b><span class="note">Scegli la specialità che rappresenta meglio il tuo corso. Lo fai una volta sola: dopo la conferma non si cambia più. Se cambi, la prova di PO va riscelta.</span><div class="row" style="gap:8px;flex-wrap:wrap">${cand.map((n) => `<button type="button" class="pillbtn small ${n === pick ? 'on' : ''}" data-act="candpick" data-v="${esc(n)}" aria-pressed="${n === pick}">${esc(n)}</button>`).join('')}</div><button type="button" class="btn sm" data-act="candok" style="align-self:flex-start">Confermo «${esc(pick)}»</button></div>`;
+    } else extra = `<span class="note">Da confermare con il Maestro: ${cand.map(esc).join(', ')}.</span>`;
+  } else if (sp && mio) {
+    extra = S.nmOpen
+      ? `<div class="poadd"><b>Non mi riconosco in «${esc(sp)}»</b><span class="note">Scrivi cosa fa davvero il tuo corso e quale specialità ti sembra più giusta. La principale la decidono i Responsabili: la tua domanda arriva a loro, la trovi in «Le domande».</span><textarea id="nm-motivo" rows="3" maxlength="1000"></textarea><div class="row" style="gap:10px"><button type="button" class="btn sm" data-act="nminvia">Invia la domanda</button><button type="button" class="pillbtn" data-act="nmchiudi">Annulla</button></div></div>`
+      : '<button type="button" class="pillbtn" style="align-self:flex-start" data-act="nmapri">Non mi riconosco in questa specialità</button>';
+  }
+  const avv = col.length ? `<p class="note" style="color:var(--amber)"><b>Attenzione, stessa prova in due contesti:</b> ${esc(princ(c))} · prova ${esc(S.scheda.dati.prova_n)} è scelta anche da ${col.map((y) => esc(y.codice + ' ' + y.nome)).join(', ')}. Una pattuglia farebbe due volte la stessa prova.</p>` : '';
+  return `<div class="fld"><label>Specialità principale <small>· la decide il catalogo, non si scrive</small></label>${head}${extra}${avv}</div>`;
+}
+function secBlock(c, d, chips) {
+  const sp = princ(c); const lista = (S.sc?.sugg || []).filter((x) => x !== sp);
+  if (!lista.length) return '';
+  const cur = (d.specialita_collegate || []).filter((x) => lista.includes(x));
+  return `<div class="fld"><label>Specialità secondarie <small>· da 0 a 2 · la prima conta di più</small></label><div class="row" style="gap:8px;flex-wrap:wrap" id="secondarie">${chips(lista, cur, 'secondaria', 'small')}</div>${FH("Sono le altre specialità di PO che il tuo corso tocca davvero, oltre alla principale. Nel catalogo servono a collegare il tuo corso agli altri: scegline solo se sono vere, metti prima quella che pesa di più. Puoi anche non sceglierne nessuna.")}</div>`;
+}
+const LQP = ['Es. Avete già pagaiato su acqua mossa?', 'Una domanda concreta, a cui si risponde sì o no', 'Una terza domanda, diversa dalle altre due'];
+function lqField(d) {
+  const lq = lqOf(d);
+  return `<div class="fld" id="f-lq"><label>8 · Le tre domande del livello <small>· sì o no, per capire a che punto è la pattuglia</small></label>${[0, 1, 2].map((i) => `<input id="f-lq${i}" data-lq="${i}" maxlength="220" value="${esc(lq[i])}" placeholder="${esc(LQP[i])}" aria-label="Domanda del livello ${i + 1}">`).join('')}${FH("Servono ai Capi Reparto per capire con che livello arriva la pattuglia e per formare gruppi che si abbinano bene. Scrivi tre domande concrete su cose che si possono verificare, tutte specifiche del tuo corso, a cui si risponde sì o no. «Sì» vale solo se è vero per la maggior parte della pattuglia. Con 0 o 1 «sì» la pattuglia è a «È la prima volta», con 2 a «Ce la caviamo», con 3 a «Siamo già bravi». Niente domande vaghe sull'atteggiamento.", "per Canoa: «Avete già pagaiato su acqua mossa?», «Sapete recuperare una canoa rovesciata?», «Avete già fatto un'uscita di più ore senza adulti?». Da evitare: «Sapete lavorare in gruppo?»")}</div>`;
+}
 const FH = (testo, esempio) => `<details class="fh"><summary>Come si scrive</summary><div>${testo}${esempio ? ` <em>Esempio: ${esempio}</em>` : ''}</div></details>`;
 
 function viewScheda() {
@@ -425,7 +467,7 @@ function viewScheda() {
   <div class="panel" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="muted" style="font-size:13px;font-weight:800">Avanzamento abstract</span><span class="display amber" style="font-size:34px" id="pct"></span></div><div class="bar" style="height:12px"><i id="pbar" style="width:0"></i></div><span class="note" id="msg"></span><div class="checks" id="checks"></div></div>
   ${SP.bar(['protagonismo', 'brave', 'ruoli', 'po', 'restituzione'], { titolo: 'Prima di scrivere: i requisiti', nota: 'Tocca per leggere la regola in due minuti.' })}
   <div class="panel form">
-  <div class="fld"><label>Specialità <small>· fissa, la decide il catalogo</small></label><div class="speclock">${esc(specNome(c))}</div></div>
+  ${princBlock(c)}${secBlock(c, d, chips)}
   <div class="fld"><label for="f-titolo">1 · Titolo del corso</label><input id="f-titolo" data-f="titolo" value="${esc(d.titolo ?? c.nome)}">${FH("Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».", "«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».")}</div>
   <div class="fld"><label for="f-cosa">2 · Cosa si fa <small>· 2-3 frasi che fanno venire voglia</small></label><textarea id="f-cosa" rows="3" data-f="cosa">${esc(d.cosa)}</textarea><span class="save" id="ncosa"></span>${FH("È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.", "«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»")}</div>
   <div class="fld"><label for="f-output">3 · Cosa si porta a casa <small>· l'output, in due righe</small></label><textarea id="f-output" rows="2" data-f="output">${esc(d.output)}</textarea>${FH("Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.", "«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»")}</div>
@@ -433,9 +475,10 @@ function viewScheda() {
   <div class="fld"><label>5 · Impegno fisico</label><div class="row" style="gap:10px" id="fisico">${['Basso', 'Medio', 'Alto'].map((n) => `<button type="button" class="pillbtn ${d.fisico === n ? 'on' : ''}" data-act="fisico" data-v="${n}" aria-pressed="${d.fisico === n}">${n}</button>`).join('')}</div>${FH("Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.")}</div>
   <div class="fld"><label for="f-capacita">6 · Cosa vi serve per partire <small>· cosa deve già saper fare un ragazzo</small></label><textarea id="f-capacita" rows="2" data-f="capacita" placeholder="Es. saper nuotare. Se non serve niente, scrivi «Nessuna».">${esc(d.capacita)}</textarea>${FH("Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Nessuna».", "«Saper nuotare in acqua profonda per almeno 50 metri.»")}</div>
   <div class="fld"><label>7 · Etichette <small>· da 1 a 3</small></label><div class="row" style="gap:8px" id="etichette">${chips(LABELS, d.etichette || [], 'etichetta', 'small')}</div>${FH("Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata. Spunta per prima l'etichetta che descrive meglio il corso: conta di più della seconda e della terza.")}</div>
+  ${lqField(d)}
   <div class="row" style="align-items:center;gap:14px;border-top:1px dashed var(--line2);padding-top:18px"><button class="btn" data-act="consegno" data-t="abstract" id="timbra">Consegno l'abstract</button><span class="save" id="save">${consDone(code, 'abstract') ? 'Abstract già consegnato' : 'Salvata in automatico'}</span></div></div></div>
   <aside class="grow" style="flex:1 1 400px;max-width:520px;display:flex;flex-direction:column;gap:14px"><div><div class="kicker amber" style="color:var(--amber)">Il simulatore</div><span class="note">Così i ragazzi vedranno il tuo corso nell'app delle iscrizioni. Scrivi a sinistra: la carta cambia qui.</span></div>
-  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${esc(specNome(c))}</div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>COSA VI SERVE PER PARTIRE</dt><dd id="v-capacita"></dd></div></dl></div></div>
+  <div class="card" style="box-shadow:0 0 0 1px ${a.col},0 24px 60px ${a.col}2e"><div class="band" style="background:${a.col}"><span>${a.ctx.toUpperCase()}</span><b style="color:${a.col}">${code}</b></div><div class="body"><div class="cspec">${princ(c) ? `${esc(princ(c))} <i class="pr">Principale</i>` : '—'}</div><div class="csec" id="v-sec"></div><h2 id="v-titolo"></h2><div class="tags" id="v-tags"></div><p id="v-cosa"></p><dl><div><dt>PROVA DI PO</dt><dd id="v-prova"></dd></div><div><dt>COSA SI PORTA A CASA</dt><dd id="v-output"></dd></div><div><dt>COSA VI SERVE PER PARTIRE</dt><dd id="v-capacita"></dd></div></dl></div></div>
   <div class="panel" style="background:var(--amber);color:#0b1026;border:0;padding:16px 18px"><b>Prova la lettura a freddo</b><div style="font-size:13px;font-weight:600;line-height:1.5;margin-top:3px">Fai leggere la carta a una persona che non conosce il corso. Se non capisce cosa fa la pattuglia, o non le viene voglia di sceglierlo, riscrivi «Cosa si fa».</div></div></aside></section>`;
 }
 function refreshScheda() {
@@ -452,6 +495,8 @@ function refreshScheda() {
   const vp = $('#v-prova'); if (vp) { const L = poListOf(d).filter((e) => len(e.testo)); vp.innerHTML = L.length ? L.map((e, i) => `<div><b>${esc(e.spec || 'Prova libera')} · prova ${e.n}</b><br>${esc(e.testo)}${len(e.nota) ? `<br><i>${esc(e.nota)}</i>` : ''}</div>`).join('') : 'Da scegliere: la prova di PO che chiude la specialità.'; }
   set('v-output', len(d.output) ? d.output : 'Da scrivere.');
   set('v-capacita', len(d.capacita) ? d.capacita : 'Da scrivere.');
+  { const sec = (d.specialita_collegate || []); set('v-sec', sec.length ? 'Anche: ' + sec.join(' · ') : ''); }
+  document.querySelectorAll('#secondarie .pillbtn').forEach((b) => { const k = (d.specialita_collegate || []).indexOf(b.dataset.v); const on = k >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? `${k + 1} · ${b.dataset.v}` : b.dataset.v; });
   const tg = $('#v-tags'); if (tg) tg.innerHTML = (d.fisico ? `<span class="dark">Impegno ${esc(d.fisico)}</span>` : '') + (d.etichette || []).map((e, i) => `<span${i === 0 ? ' class="main" title="Etichetta principale"' : ''}>${esc(e)}</span>`).join('');
   const tb = $('#timbra'); if (tb) { const gia = consDone(S.schedaCorso, 'abstract'); tb.disabled = !canWrite(S.schedaCorso) || !cr.every((x) => x[1] >= 1) || gia; tb.textContent = gia ? 'Abstract consegnato ✓' : consOf(S.schedaCorso, 'abstract') ? 'Consegno di nuovo' : 'Consegno l\'abstract'; }
   document.querySelectorAll('#fisico .pillbtn').forEach((b) => { const on = b.dataset.v === d.fisico; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -688,6 +733,11 @@ document.addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.dataset?.lq !== undefined && S.scheda) {
+    const lq = lqOf(S.scheda.dati); lq[Number(e.target.dataset.lq)] = e.target.value;
+    S.scheda.dati = { ...S.scheda.dati, domande_livello: lq }; refreshScheda(); saveScheda({ domande_livello: lq });
+    return;
+  }
   if (e.target.dataset?.poi !== undefined && S.scheda) {
     const list = poListOf(S.scheda.dati).map((x) => ({ ...x })); const i = Number(e.target.dataset.poi);
     if (list[i]) { list[i][e.target.dataset.pof] = e.target.value; S.scheda.dati = { ...S.scheda.dati, ...poPatch(list) }; refreshScheda(); saveScheda(poPatch(list)); }
@@ -704,7 +754,6 @@ document.addEventListener('change', async (e) => {
     const { error } = await sb.rpc('corso_imposta_iscritti', { p_corso: c, p_iscritti: v }); if (error) { toast('Errore: ' + error.message); return; }
     S.arc = (await sb.rpc('arcipelago')).data || S.arc; toast(v === null ? `${c}: tornato all'equa distribuzione.` : `${c}: ${v} ragazzi iscritti. Tutto ricalcolato.`); await render(true); return;
   }
-  if (e.target.id === 'po-sel') { if (e.target.value) { S.poBrowse = e.target.value; await render(); } return; }
   if (e.target.id === 'czsel') { S.czCode = e.target.value; await render(); return; }
   if (e.target.id === 'istsel') { const r = await sb.rpc('corso_imposta_istanze', { p_corso: S.czCode, p_istanze: +e.target.value }); if (r.error) toast('Errore: ' + r.error.message); else { const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; } await render(); return; }
   if (e.target.id === 'cs') { await loadScheda(e.target.value); await render(); }
@@ -742,19 +791,35 @@ document.addEventListener('click', async (e) => {
     await saveScheda({ timbri: t }, true);
     const arc = await sb.rpc('arcipelago'); S.arc = arc.data || S.arc; await render();
   }
-  if (a === 'poopen') { const c = S.arc.find((x) => x.codice === S.schedaCorso); S.poOpen = true; S.poBrowse = (c?.specialita?.length ? c.specialita : [c?.nome])[0]; await render(); return; }
-  if (a === 'poclose') { S.poOpen = false; await render(); return; }
-  if (a === 'pobr') { S.poBrowse = b.dataset.v; await render(); return; }
-  if (a === 'poadd') {
-    const n = Number(b.dataset.n); const sp = S.poBrowse; const list = [];
-    list.push({ spec: sp, n, testo: n === 4 ? '' : PO.proveFor(sp).find((x) => x.n === n)?.testo || '', nota: '' });
-    S.poOpen = false; S.scheda.dati = { ...S.scheda.dati, ...poPatch(list) };
-    await saveScheda(poPatch(list), true); await render(); return;
+  if (a === 'provasel') {
+    const n = Number(b.dataset.n); const sp = S.sc?.principale; if (!sp || ![1, 2, 3].includes(n)) return;
+    const nota = poListOf(S.scheda.dati)[0]?.nota || '';
+    const patch = { ...poPatch([{ spec: sp, n, testo: PO.proveFor(sp).find((x) => x.n === n)?.testo || '', nota }]), prova_n: n };
+    S.scheda.dati = { ...S.scheda.dati, ...patch };
+    await saveScheda(patch, true); await render(); return;
   }
-  if (a === 'porem') {
-    const list = poListOf(S.scheda.dati).filter((_, i) => i !== Number(b.dataset.i));
-    S.scheda.dati = { ...S.scheda.dati, ...poPatch(list) };
-    await saveScheda(poPatch(list), true); await render(); return;
+  if (a === 'secondaria') {
+    const cur = S.scheda.dati.specialita_collegate || []; const v = b.dataset.v;
+    const nx = cur.includes(v) ? cur.filter((x) => x !== v) : cur.length < 2 ? [...cur, v] : cur;
+    S.scheda.dati.specialita_collegate = nx; refreshScheda(); saveScheda({ specialita_collegate: nx }); return;
+  }
+  if (a === 'nmapri') { S.nmOpen = true; await render(); return; }
+  if (a === 'nmchiudi') { S.nmOpen = false; await render(); return; }
+  if (a === 'nminvia') {
+    const code = myCourse(); const m = ($('#nm-motivo')?.value || '').trim();
+    if (!code || m.length < 10) { toast('Scrivi in una o due frasi cosa non ti torna.'); return; }
+    b.disabled = true;
+    const { error } = await sb.from('domande').insert({ corso: code, testo: `Non mi riconosco nella specialità principale «${S.sc?.principale || ''}» del mio corso. Quale specialità è più giusta?`, motivo: m });
+    if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
+    S.nmOpen = false; toast('Inviata. La trovi in «Le domande»: ti rispondono i Responsabili.'); await render(); return;
+  }
+  if (a === 'candpick') { S.candPick = b.dataset.v; await render(); return; }
+  if (a === 'candok') {
+    const sp = S.candPick || S.sc?.principale; if (!sp) return; b.disabled = true;
+    const { error } = await sb.rpc('corso_scegli_principale', { p_corso: S.schedaCorso, p_specialita: sp });
+    if (error) { toast('Errore: ' + error.message); b.disabled = false; return; }
+    S.candPick = null; S.arc = (await sb.rpc('arcipelago')).data || S.arc; await loadScheda(S.schedaCorso);
+    toast(`Confermata: ${sp}. Ora scegli la prova di PO.`); await render(); return;
   }
   if (a === 'vaipo') { PO.focus(b.dataset.v); return; }
   if (a === 'fisico') { await saveScheda({ fisico: b.dataset.v }); S.scheda.dati.fisico = b.dataset.v; refreshScheda(); }
